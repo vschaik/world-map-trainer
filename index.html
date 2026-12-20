@@ -37,6 +37,8 @@ header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding-top:1
 header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-space:nowrap}
 .pills{display:flex;gap:6px}
 .pill{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--dim);white-space:nowrap}
+button.pill{min-height:30px;font:inherit;font-size:13px;color:var(--dim)}
+button.pill[aria-pressed=false] b{color:var(--dim)}
 .pill b{color:var(--ink);font-weight:600}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:10px}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
@@ -48,7 +50,7 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
 </style>
 <header class="wrap">
   <h1>World map trainer</h1>
-  <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span></div>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="true" title="Ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories <b>on</b></button></div>
 </header>
 <div class="wrap bar">
   <div class="seg" id="modes" role="group" aria-label="Mode">
@@ -157,8 +159,8 @@ const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','F
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={mode:'find',cat:'c',region:'World',t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
-try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0}catch(e){}
+const S={mode:'find',cat:'c',region:'World',terr:true,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
+try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')!=='0'}catch(e){}
 const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
 try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
@@ -175,7 +177,9 @@ const bg=svg.insert('rect',':first-child').attr('fill','transparent');
 const SHORT={'North America':'N. America','South America':'S. America'};
 $('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-pressed="${r==='World'}">${SHORT[r]||r}</button>`).join('');
 
-const inReg=f=>{const p=f.properties;return p.q&&catOk(f)&&(S.region==='World'||p.R.includes(S.region))};
+const isQ=f=>{const p=f.properties;return !!p.q&&(S.terr||!p.tr)};
+const fam=t=>[t,...feats.filter(f=>f.properties.pa===t.properties.n)];
+const inReg=f=>{const p=f.properties;return isQ(f)&&catOk(f)&&(S.region==='World'||p.R.includes(S.region))};
 
 function layout(){
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight,R=REG[S.region];
@@ -205,7 +209,7 @@ function layout(){
 const zoom=d3.zoom().scaleExtent([1,40]).on('zoom',e=>{T=e.transform;root.attr('transform',T);sizeMarks();place()});
 svg.call(zoom).on('dblclick.zoom',null);
 bg.on('click',e=>pick(null,e));
-function sizeMarks(){gm.selectAll('circle').attr('r',5.5/T.k).style('display',f=>f.a*T.k*T.k<15?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
+function sizeMarks(){const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<15?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
 
 function paint(){
   for(const g of [gs,gc,gl])g.selectAll('path').attr('class',f=>cls(f));
@@ -214,10 +218,10 @@ function paint(){
 }
 function cls(f){
   const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
-  if(!p.q)return 'c land';
+  if(p.pa&&S.t&&p.pa===S.t.properties.n&&!(S.mark&&S.mark[n])){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
+  if(!isQ(f))return 'c land';
   if(!catOk(f))return p.k==='c'?'c land':base+' off';
   if(S.mark&&S.mark[n])return base+' on '+S.mark[n];
-  if(p.pa&&S.t&&p.pa===S.t.properties.n){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
   if(S.mode==='name'&&S.t===f&&!S.done)return base+' on tgt';
   if(S.mode==='explore'&&S.picked===f)return base+' on sel';
   return inReg(f)?base+' on':base+' off';
@@ -269,10 +273,10 @@ function near(e,t){
 }
 
 function pick(f,e){
-  if(S.mode==='explore'){if(!f||!f.properties.q||!catOk(f))return;S.picked=f;labels=[];label(f);paint();card();return}
+  if(S.mode==='explore'){if(!f||!isQ(f)||!catOk(f))return;S.picked=f;labels=[];label(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
-  const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&d3.geoContains(S.t,ll)})();
-  if(f&&(!f.properties.q||!catOk(f))&&!near(e,S.t)&&!inside)return;
+  const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&fam(S.t).some(g=>d3.geoContains(g,ll))})();
+  if(f&&(!isQ(f)||!catOk(f))&&!near(e,S.t)&&!inside)return;
   const ok=f===S.t||near(e,S.t)||inside;
   if(!ok&&!f)return;
   grade(ok,f);
@@ -356,6 +360,10 @@ $('regions').addEventListener('click',e=>{
   document.querySelectorAll('#regions button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   S.recent=[];layout();stats();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
 });
+function terrUI(){const b=$('terr');b.setAttribute('aria-pressed',S.terr);b.querySelector('b').textContent=S.terr?'on':'off'}
+terrUI();
+$('terr').onclick=()=>{S.terr=!S.terr;try{localStorage.setItem('mapquiz.terr',S.terr?'1':'0')}catch(e){}terrUI();
+  S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();paint();card()}else next()};
 $('zin').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1.8);
 $('zout').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1/1.8);
 $('zreset').onclick=()=>svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity);
@@ -366,7 +374,7 @@ function stats(){
   $('acc').textContent=r+w?Math.round(100*r/(r+w))+'%':'–';
   $('barsh').textContent=`How well you know the ${KIND[S.cat].none}`;
   $('bars').innerHTML=Object.keys(REG).map(g=>{
-    const pool=quiz.filter(f=>catOk(f)&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
+    const pool=quiz.filter(f=>isQ(f)&&catOk(f)&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
     if(!pool.length)return '';
     return `<div class="row"><span>${g==='World'?'All':SHORT[g]||g}</span><div class="track"><i style="width:${100*L/pool.length}%"></i></div><span>${L}/${pool.length}</span></div>`}).join('');
   const tr=Object.entries(S.stats).filter(([n,s])=>s.w>0&&s.b<3).sort((a,b)=>(b[1].w-b[1].r)-(a[1].w-a[1].r)).slice(0,10);

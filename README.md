@@ -36,6 +36,8 @@ Adjustments to that rule:
 - **Merged:** Ashmore and Cartier Islands are part of Australia's shape.
 - **Not asked:** Tokelau and Bouvet Island (no shape in Natural Earth), and Somaliland, Northern Cyprus and the Siachen Glacier (drawn on the map, but without an ISO code).
 
+The **Territories** switch in the header turns the 50 dependent territories on or off (it is on by default). With it off, 202 remain: the UN members, Vatican City, the partially recognised states, Western Sahara and the four UK nations. Overseas parts of a country (French Guiana and the other French overseas departments, Svalbard and Jan Mayen, the Caribbean Netherlands) then simply count as part of France, Norway or the Netherlands.
+
 Every place that isn't a fully recognised independent state shows its status in Explore, for example "Crown Dependency", "British Overseas Territory" or "Special administrative region of China". The quiz calls these "this place" rather than "this country".
 
 ### Seas, gulfs and bays (98)
