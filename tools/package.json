@@ -1,0 +1,16 @@
+{
+  "name": "world-map-trainer-tools",
+  "private": true,
+  "description": "Builds countries.json and water.json for the World map trainer.",
+  "scripts": {
+    "data": "node download.js && node countries.js && node water.js"
+  },
+  "dependencies": {
+    "d3": "7.9.0",
+    "topojson-client": "3.1.0",
+    "topojson-server": "3.0.1",
+    "topojson-simplify": "3.0.3",
+    "world-atlas": "2.0.2",
+    "world-countries": "5.1.0"
+  }
+}

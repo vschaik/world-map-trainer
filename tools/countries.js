@@ -1,0 +1,156 @@
+// Builds ../countries.json: every country and dependent territory with a map shape, plus the UK's four countries.
+// Run after download.js. See the README for how the list was decided.
+const fs = require('fs');
+const path = require('path');
+const topo = require('world-atlas/countries-50m.json');
+const wc = require('world-countries');
+const {feature, quantize} = require('topojson-client');
+const {topology} = require('topojson-server');
+const {presimplify, simplify, quantile} = require('topojson-simplify');
+
+const by = {};
+for (const c of wc) if (c.ccn3) by[c.ccn3] = c;
+const kos = wc.find(c => c.cca3 === 'UNK');
+
+// Status shown in Explore for anything that is not a fully independent, widely recognised state.
+const ST = {};
+const set = (s, ...codes) => codes.forEach(c => ST[c] = s);
+set('British Overseas Territory', 'AIA', 'BMU', 'IOT', 'VGB', 'CYM', 'FLK', 'GIB', 'MSR', 'PCN', 'SHN', 'SGS', 'TCA');
+set('Crown Dependency', 'GGY', 'JEY', 'IMN');
+set('Part of the Kingdom of Denmark', 'FRO', 'GRL');
+set('Constituent country of the Kingdom of the Netherlands', 'ABW', 'CUW', 'SXM');
+set('French overseas territory', 'BLM', 'MAF', 'NCL', 'PYF', 'SPM', 'WLF', 'ATF');
+set('US territory', 'ASM', 'GUM', 'MNP', 'PRI', 'VIR');
+set('US territory (uninhabited)', 'UMI');
+set('Overseas department of France', 'GUF', 'GLP', 'MTQ', 'REU', 'MYT');
+set('Australian external territory', 'NFK', 'HMD', 'CXR', 'CCK');
+set('Special municipalities of the Netherlands', 'BES');
+set('Self-governing, in free association with New Zealand', 'COK', 'NIU');
+set('Special administrative region of China', 'HKG', 'MAC');
+set('Autonomous region of Finland', 'ALA');
+set('Disputed territory', 'ESH');
+set('Partially recognised state', 'TWN', 'PSE', 'UNK');
+
+const region = c => c.region === 'Americas' ? (c.subregion === 'South America' ? 'South America' : 'North America') : c.region;
+const props = c => ({n: c.name.common, r: region(c), s: c.subregion, c: (c.capital || [])[0] || '', f: c.flag || '', q: 1,
+  ...(ST[c.cca3] ? {st: ST[c.cca3]} : {})});
+
+// merge shapes that share a code (Australia + Ashmore and Cartier Is.)
+let geoms = topo.objects.countries.geometries;
+const mp = g => g.type === 'Polygon' ? [g.arcs] : g.arcs;
+const seen = {};
+geoms = geoms.filter(g => {
+  if (!g.id) return true;
+  const f = seen[g.id];
+  if (!f) { seen[g.id] = g; return true; }
+  const main = /Is\.|Ter\./.test(g.properties.name) ? f : g, other = main === f ? g : f;
+  main.arcs = [...mp(main), ...mp(other)]; main.type = 'MultiPolygon'; seen[g.id] = main;
+  if (main === g) f.drop = 1;
+  return main === g;
+});
+geoms = geoms.filter(g => !g.drop);
+
+const miss = [];
+for (const g of geoms) {
+  let c = by[g.id];
+  if (!c && g.properties.name === 'Kosovo') c = kos;
+  if (c && c.cca3 !== 'ATA') g.properties = props(c);
+  else { miss.push(g.properties.name); g.properties = {n: g.properties.name, q: 0}; }
+}
+topo.objects.countries.geometries = geoms;
+const fc = feature(topo, topo.objects.countries);
+
+// Somaliland and Northern Cyprus are internationally part of Somalia and Cyprus: dissolve them into those shapes
+{
+  const {merge} = require('topojson-client');
+  for (const [main, part] of [['Somalia', 'Somaliland'], ['Cyprus', 'N. Cyprus']]) {
+    const gm = geoms.find(g => g.properties.n === main), gp = geoms.find(g => g.properties.n === part);
+    const fm = fc.features.find(f => f.properties.n === main), fp = fc.features.find(f => f.properties.n === part);
+    fm.geometry = merge(topo, [gm, gp]);
+    fc.features.splice(fc.features.indexOf(fp), 1);
+    miss.splice(miss.indexOf(part), 1);
+  }
+}
+
+// Split shapes that hold more than one place: Caribbean Netherlands out of the Netherlands,
+// and Christmas Island / Cocos (Keeling) Islands out of "Indian Ocean Ter."
+{
+  const polys = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const part = (f, keep) => polys(f).filter(p => keep(p[0][0][0]));
+  const nl = fc.features.find(f => f.properties.n === 'Netherlands');
+  const bes = part(nl, x => x < -50);
+  nl.geometry = {type: 'MultiPolygon', coordinates: part(nl, x => x >= -50)};
+  fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: bes}, properties: props(by['535'])});
+  const iot = fc.features.find(f => f.properties.n === 'Indian Ocean Ter.');
+  fc.features.splice(fc.features.indexOf(iot), 1);
+  miss.splice(miss.indexOf('Indian Ocean Ter.'), 1);
+  fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: part(iot, x => x > 100)}, properties: props(by['162'])});
+  fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: part(iot, x => x <= 100)}, properties: props(by['166'])});
+}
+
+// Overseas parts drawn inside France and Norway get their own entries
+{
+  const polys = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const ctr = p => require('d3').geoCentroid({type: 'Polygon', coordinates: p});
+  const take = (from, test, properties) => {
+    const f = fc.features.find(f => f.properties.n === from), all = polys(f);
+    const out = all.filter(p => test(ctr(p))), rest = all.filter(p => !test(ctr(p)));
+    f.geometry = {type: 'MultiPolygon', coordinates: rest};
+    fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: out}, properties});
+  };
+  const near = (x, y, d = 2) => ([a, b]) => Math.abs(a - x) < d && Math.abs(b - y) < d;
+  take('France', near(-53.2, 3.9, 4), props(by['254']));
+  take('France', near(-61.5, 16.1, 1), props(by['312']));
+  take('France', near(-61.0, 14.7, 0.5), props(by['474']));
+  take('France', near(55.5, -21.1), props(by['638']));
+  take('France', near(45.1, -12.8), props(by['175']));
+  const sj = by['744'];
+  take('Norway', ([x, y]) => y > 74, {n: 'Svalbard', r: 'Europe', s: 'Northern Europe', c: 'Longyearbyen', f: '\u{1F1F3}\u{1F1F4}', q: 1, st: 'Part of Norway (Svalbard Treaty)'});
+  take('Norway', near(-8.4, 71.0), {n: 'Jan Mayen', r: 'Europe', s: 'Northern Europe', c: '', f: '\u{1F1F3}\u{1F1F4}', q: 1, st: 'Part of Norway'});
+}
+
+// Tuvalu, Gibraltar and the US Minor Outlying Islands are only in the 10m data
+const t10 = require('world-atlas/countries-10m.json');
+for (const id of ['798', '292', '581']) {
+  const f = feature(t10, t10.objects.countries).features.find(f => f.id === id);
+  f.properties = props(by[id]);
+  if (id === '581') Object.assign(f.properties, {n: 'US Minor Outlying Islands', r: 'Oceania', s: 'Polynesia'});
+  fc.features.push(f);
+}
+
+// England, Scotland, Wales, Northern Ireland from Natural Earth map units, drawn on top of the UK
+const mu = JSON.parse(fs.readFileSync(path.join(__dirname, 'ne', 'ne_50m_admin_0_map_units.geojson'))).features;
+const UK = {
+  England: {c: 'London', f: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}'},
+  Scotland: {c: 'Edinburgh', f: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}'},
+  Wales: {c: 'Cardiff', f: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}'},
+  'Northern Ireland': {c: 'Belfast', f: ''}
+};
+for (const [n, x] of Object.entries(UK)) {
+  const f = mu.find(f => f.properties.GEOUNIT === n);
+  fc.features.push({type: 'Feature', geometry: f.geometry,
+    properties: {n, r: 'Europe', s: 'Northern Europe', c: x.c, f: x.f, q: 1, pa: 'United Kingdom', st: 'Constituent country of the United Kingdom'}});
+}
+
+// tr: dependent territory (hidden when the Territories switch is off); pa: the country it is part of
+const SOVEREIGNISH = ['Partially recognised state', 'Disputed territory', 'Constituent country of the United Kingdom'];
+const PART_OF = {'French Guiana': 'France', Guadeloupe: 'France', Martinique: 'France', 'Réunion': 'France', Mayotte: 'France',
+  Svalbard: 'Norway', 'Jan Mayen': 'Norway', 'Caribbean Netherlands': 'Netherlands'};
+for (const f of fc.features) {
+  const p = f.properties;
+  if (p.st && !SOVEREIGNISH.includes(p.st)) p.tr = 1;
+  if (PART_OF[p.n]) p.pa = PART_OF[p.n];
+}
+
+const nt = topology({countries: fc}, 1e6);
+const p = presimplify(nt);
+const out = quantize(simplify(p, quantile(p, 0.5)), 1e5);
+fs.writeFileSync(path.join(__dirname, '..', 'countries.json'), JSON.stringify(out));
+
+const q = fc.features.filter(f => f.properties.q);
+console.log('quiz', q.length, 'of which with status', q.filter(f => f.properties.st).length, '| not quizzed:', miss.join(', '));
+const regs = {};
+q.forEach(f => regs[f.properties.r] = (regs[f.properties.r] || 0) + 1);
+console.log(regs);
+console.log('territories', q.filter(f => f.properties.tr).length, 'without', q.filter(f => !f.properties.tr).length);
+console.log('names unique:', new Set(q.map(f => f.properties.n)).size === q.length);
