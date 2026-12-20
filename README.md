@@ -78,7 +78,7 @@ After the first visit it works offline.
 
 ## Updating
 
-If you change any file, also change `VERSION` in `sw.js`, so that installed copies pick up the new files.
+The app loads its files from the network first and falls back to its offline copy, so a single launch while online picks up the latest release. If you change any file, also change `VERSION` in `sw.js`: an app that is already open then reloads itself with the new version when the person comes back to it.
 
 ## Credits and licences
 

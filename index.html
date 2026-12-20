@@ -408,7 +408,13 @@ async function load(){
   $('load').remove();layout();stats();next();
   new ResizeObserver(()=>{const k=labels.slice();layout();labels=k;place();if(S.mode==='name'&&!S.done){ring(S.t);focus(S.t,0)}}).observe($('stage'));
 }
-if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  // a new release takes over -> reload once so it shows straight away; check for one when coming back to the app
+  const sw=navigator.serviceWorker,had=!!sw.controller;let reloaded=false,away=0;
+  sw.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)away=Date.now();else if(Date.now()-away>30000)reg.update().catch(()=>{})})).catch(()=>{});
+}
 load().catch(()=>{$('load').textContent='The map could not load. Reload the page to try again.'});
 }
 </script>
