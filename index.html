@@ -153,7 +153,7 @@ const REG={
   'Arctic':{pole:1},
   'Antarctic':{pole:-1}
 };
-const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','Finland','Iceland'];
+const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','Finland','Iceland','Svalbard','Jan Mayen'];
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -191,7 +191,7 @@ function layout(){
     let best=null,ba=-1;
     const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
     for(const p of polys){const a=path.area(p);if(a>ba){ba=a;best=p}}
-    f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);
+    f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);f.pb=polys.map(p=>path.bounds(p));
   }
   gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
@@ -264,9 +264,8 @@ function options(t){
 function near(e,t){
   if(!e)return false;
   const[x,y]=d3.pointer(e,root.node());
-  const[[x0,y0],[x1,y1]]=path.bounds(t);
-  const dx=Math.max(x0-x,0,x-x1),dy=Math.max(y0-y,0,y-y1);
-  return Math.hypot(dx,dy)*T.k<14&&t.a*T.k*T.k<900;
+  if(t.a*T.k*T.k>=900)return false;
+  return t.pb.some(([[x0,y0],[x1,y1]])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k<14);
 }
 
 function pick(f,e){

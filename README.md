@@ -1,7 +1,7 @@
 # World map trainer
 
 A small offline-capable web app for learning to recognise places on a world map:
-244 countries and territories (all 193 UN members, England, Scotland, Wales and Northern Ireland alongside the UK, and 47 dependent territories and partially recognised states), 98 oceans, seas, gulfs and bays, and 90 lakes.
+252 countries and territories (all 193 UN members, England, Scotland, Wales and Northern Ireland alongside the UK, and 55 dependent territories and partially recognised states), 98 oceans, seas, gulfs and bays, and 90 lakes.
 Each category, or all of them mixed, can be practised for the whole world, one continent, or the Arctic or Antarctic.
 
 - **Find it**: tap the named place.
