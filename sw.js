@@ -1,6 +1,6 @@
 // Caches the whole app so it works offline. Bump VERSION when you change any file.
-const VERSION = 'map-trainer-v2';
-const FILES = ['./', 'index.html', 'countries.json', 'manifest.webmanifest',
+const VERSION = 'map-trainer-v3';
+const FILES = ['./', 'index.html', 'countries.json', 'water.json', 'manifest.webmanifest',
   'lib/d3.min.js', 'lib/topojson-client.min.js',
   'fonts/outfit-latin-500-normal.woff2', 'fonts/outfit-latin-700-normal.woff2',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',

@@ -51,21 +51,33 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
   <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span></div>
 </header>
 <div class="wrap bar">
-  <div class="seg" role="group" aria-label="Mode">
+  <div class="seg" id="modes" role="group" aria-label="Mode">
     <button data-mode="find" aria-pressed="true">Find it</button>
     <button data-mode="name" aria-pressed="false">Name it</button>
     <button data-mode="explore" aria-pressed="false">Explore</button>
+  </div>
+  <div class="seg" id="cats" role="group" aria-label="What to learn">
+    <button data-cat="c" aria-pressed="true">Countries</button>
+    <button data-cat="s" aria-pressed="false">Seas &amp; gulfs</button>
+    <button data-cat="l" aria-pressed="false">Lakes</button>
   </div>
   <div class="chips" id="regions" role="group" aria-label="Region"></div>
 </div>
 
 <style>
-#stage{position:relative;height:clamp(260px,min(calc(100svh - 380px),70vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
+#stage{position:relative;height:clamp(260px,min(calc(100svh - 430px),70vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
 #map{width:100%;height:100%;display:block}
 #map path{fill:var(--land);stroke:var(--edge);stroke-width:.6px;vector-effect:non-scaling-stroke;transition:fill .25s}
-#map path.off{fill:var(--off);stroke:#ffffff22}
+#map path.c.off{fill:var(--off);stroke:#ffffff22}
+#map path.land{pointer-events:none}
+#map circle.land{display:none}
 #map path.flash{fill:#ffd27a}
 #map path.sel{fill:#ffd27a}
+#map path.sea{fill:transparent;stroke:none;pointer-events:none;fill-opacity:.75}
+#map path.sea.on{stroke:#ffffff59;stroke-width:.8px;stroke-dasharray:3 3;pointer-events:all}
+#map path.lake{fill:var(--sea);stroke:var(--edge);stroke-width:.4px;pointer-events:none}
+#map path.lake.on{fill:#3a8fc7;pointer-events:all}
+#map circle.sea,#map circle.lake{fill:#8fd0f5}
 #map path.tgt,#map circle.tgt{fill:var(--acc)}
 #map path.hit,#map circle.hit{fill:var(--ok)}
 #map path.bad,#map circle.bad{fill:#ff9f8a}
@@ -120,10 +132,10 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
 #reset{margin-top:18px;background:none;color:var(--dim);text-decoration:underline;padding:0}
 </style>
 <section id="prog" class="wrap">
-  <div><h2>How well you know each region</h2><p>A country counts as learned after three correct answers in a row.</p><div id="bars"></div></div>
-  <div><h2>Needs work</h2><p>Your most-missed countries come up more often. Tap one to see where it is.</p><div id="trouble"></div><button id="reset">Reset my progress</button></div>
+  <div><h2 id="barsh">How well you know each region</h2><p>A place counts as learned after three correct answers in a row.</p><div id="bars"></div></div>
+  <div><h2>Needs work</h2><p>Your most-missed places come up more often. Tap one to see where it is.</p><div id="trouble"></div><button id="reset">Reset my progress</button></div>
 </section>
-<footer class="wrap" style="padding-bottom:28px;font-size:13px;color:var(--dim)">Map data: <a style="color:inherit" href="https://www.naturalearthdata.com/">Natural Earth</a> via world-atlas. Country names, regions and capitals: <a style="color:inherit" href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Your progress is stored only on this device.</footer>
+<footer class="wrap" style="padding-bottom:28px;font-size:13px;color:var(--dim)">Map data: <a style="color:inherit" href="https://www.naturalearthdata.com/">Natural Earth</a>. Country names, regions and capitals: <a style="color:inherit" href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Your progress is stored only on this device.</footer>
 
 <script src="lib/d3.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
@@ -141,20 +153,23 @@ const REG={
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={mode:'find',region:'World',t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
+const S={mode:'find',cat:'c',region:'World',t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
 try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0}catch(e){}
 const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
 try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
 
 let feats=[],quiz=[],proj,path,T=d3.zoomIdentity,labels=[];
-const svg=d3.select('#map'),root=svg.append('g'),gc=root.append('g'),gm=root.append('g'),gr=root.append('g');
+const svg=d3.select('#map'),root=svg.append('g'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g');
+let seas=[],lakes=[];
+const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'}};
+const regTxt=p=>p.k==='c'?(p.s||p.r):(p.R.length?p.R.join(' and '):'Open ocean');
 const bg=svg.insert('rect',':first-child').attr('fill','transparent');
 
 const SHORT={'North America':'N. America','South America':'S. America'};
 $('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-pressed="${r==='World'}">${SHORT[r]||r}</button>`).join('');
 
-const inReg=f=>f.properties.q&&(S.region==='World'||f.properties.r===S.region);
+const inReg=f=>{const p=f.properties;return p.q&&p.k===S.cat&&(S.region==='World'||p.R.includes(S.region))};
 
 function layout(){
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight,R=REG[S.region];
@@ -165,13 +180,15 @@ function layout(){
   else obj={type:'FeatureCollection',features:feats};
   proj.fitExtent([[12,12],[w-12,h-12]],obj);
   path=d3.geoPath(proj);
-  for(const f of feats){
+  for(const f of [...feats,...seas,...lakes]){
     let best=null,ba=-1;
     const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
     for(const p of polys){const a=path.area(p);if(a>ba){ba=a;best=p}}
-    f.c=path.centroid(best);f.a=path.area(f);
+    f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);
   }
+  gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
+  gl.selectAll('path').data(lakes).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gm.selectAll('circle').data(quiz.filter(f=>f.a<15)).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
   zoom.translateExtent([[-w*.2,-h*.2],[w*1.2,h*1.2]]);
   svg.call(zoom.transform,d3.zoomIdentity);
@@ -184,16 +201,17 @@ bg.on('click',e=>pick(null,e));
 function sizeMarks(){gm.selectAll('circle').attr('r',5.5/T.k).style('display',f=>f.a*T.k*T.k<15?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
 
 function paint(){
-  gc.selectAll('path').attr('class',f=>cls(f));
+  for(const g of [gs,gc,gl])g.selectAll('path').attr('class',f=>cls(f));
   gm.selectAll('circle').attr('class',f=>cls(f));
   sizeMarks();
 }
 function cls(f){
-  const n=f.properties.n;
-  if(S.mark&&S.mark[n])return S.mark[n];
-  if(S.mode==='name'&&S.t===f&&!S.done)return 'tgt';
-  if(S.mode==='explore'&&S.picked===f)return 'sel';
-  return inReg(f)?'':'off';
+  const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
+  if(p.k!==S.cat)return p.k==='c'?'c land':base+' off';
+  if(S.mark&&S.mark[n])return base+' on '+S.mark[n];
+  if(S.mode==='name'&&S.t===f&&!S.done)return base+' on tgt';
+  if(S.mode==='explore'&&S.picked===f)return base+' on sel';
+  return inReg(f)?base+' on':base+' off';
 }
 
 function label(f,c){labels.push({f,c});place()}
@@ -204,9 +222,8 @@ function ring(f){gr.selectAll('circle').data(f&&f.a<400?[f]:[]).join('circle').a
 
 function focus(f,ms=650){
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
-  const[[x0,y0],[x1,y1]]=path.bounds(f);
-  let bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);
-  if(bw>w*.6){bw=4;bh=4}
+  const[[x0,y0],[x1,y1]]=f.bb;
+  const bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);
   const k=Math.max(1,Math.min(10,.3*Math.min(w/bw,h/bh)));
   const[cx,cy]=f.c;
   svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
@@ -215,6 +232,7 @@ function focus(f,ms=650){
 function next(){
   S.done=false;S.hinted=false;S.mark=null;labels=[];place();ring(null);
   const pool=quiz.filter(inReg);
+  if(!pool.length){S.t=null;$('card').innerHTML=`<div class="ask"><div class="big" style="grid-column:1/-1">No ${KIND[S.cat].none} here</div></div><div id="fb">Pick another region.</div>`;paint();return}
   const cand=pool.filter(f=>!S.recent.includes(f.properties.n));
   const ws=cand.map(f=>{const s=S.stats[f.properties.n];return s?W8[s.b]:3});
   let r=Math.random()*d3.sum(ws),i=0;while(r>ws[i]&&i<ws.length-1){r-=ws[i];i++}
@@ -226,10 +244,11 @@ function next(){
 }
 
 function options(t){
-  const p=t.properties,sh=a=>d3.shuffle(a.slice());
-  let o=sh(quiz.filter(f=>f!==t&&f.properties.s===p.s));
-  if(o.length<3)o=o.concat(sh(quiz.filter(f=>f!==t&&f.properties.r===p.r&&!o.includes(f))));
-  if(o.length<3)o=o.concat(sh(quiz.filter(f=>f!==t&&!o.includes(f))));
+  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k);
+  let o=sh(same.filter(f=>p.k==='c'?f.properties.s===p.s:(p.t==='Ocean'?f.properties.t==='Ocean':false)));
+  if(p.k!=='c'&&p.t!=='Ocean'){const g=t.g||(t.g=d3.geoCentroid(t));o=sh(same.filter(f=>f.properties.t!=='Ocean').map(f=>[f,d3.geoDistance(g,f.g||(f.g=d3.geoCentroid(f)))]).sort((x,y)=>x[1]-y[1]).slice(0,6).map(x=>x[0]))}
+  if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f)&&f.properties.R.some(x=>p.R.includes(x)))));
+  if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f))));
   return d3.shuffle([t,...o.slice(0,3)]);
 }
 
@@ -242,9 +261,9 @@ function near(e,t){
 }
 
 function pick(f,e){
-  if(S.mode==='explore'){if(!f||!f.properties.q)return;S.picked=f;labels=[];label(f);paint();card();return}
+  if(S.mode==='explore'){if(!f||!f.properties.q||f.properties.k!==S.cat)return;S.picked=f;labels=[];label(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
-  if(f&&!f.properties.q&&!near(e,S.t))return;
+  if(f&&(!f.properties.q||f.properties.k!==S.cat)&&!near(e,S.t))return;
   const ok=f===S.t||near(e,S.t);
   if(!ok&&!f)return;
   grade(ok,f);
@@ -267,23 +286,25 @@ function card(ok,f){
   const t=S.t,p=t&&t.properties,c=$('card');
   if(S.mode==='explore'){
     const g=S.picked;
-    if(!g){c.innerHTML=`<div class="ask"><div class="k">Explore</div><div class="big" style="grid-column:1/-1">Tap any country</div></div><div id="fb">Pinch or use + and − to zoom in on small countries.</div>`;return}
+    if(!g){c.innerHTML=`<div class="ask"><div class="k">Explore</div><div class="big" style="grid-column:1/-1">Tap any ${KIND[S.cat].one}</div></div><div id="fb">Pinch or use + and − to zoom in on small places.</div>`;return}
     const q=g.properties,s=S.stats[q.n];
+    if(q.k!=='c'){c.innerHTML=`<div class="ask"><div class="k">${esc(q.t)}</div><div class="big" style="grid-column:1/-1">${esc(q.n)}</div></div>
+    <div class="facts"><span>${q.k==='s'?'Borders':'Region'} <b>${esc(regTxt(q))}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;return}
     c.innerHTML=`<div class="ask"><div class="k">${esc(q.s||q.r)}</div><span class="flag">${esc(q.f)}</span><div class="big">${esc(q.n)}</div></div>
     <div class="facts"><span>Capital <b>${esc(q.c||'—')}</b></span><span>Region <b>${esc(q.r)}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;
     return;
   }
   let fb='';
   if(S.done){
-    if(ok)fb=`<b>Correct.</b> Region: ${esc(p.s||p.r)}.`;
+    if(ok)fb=`<b>Correct.</b> Region: ${esc(regTxt(p))}.`;
     else if(S.mode==='find')fb=f?`That's <b>${esc(f.properties.n)}</b>. ${esc(p.n)} is shown in green.`:`${esc(p.n)} is shown in green.`;
-    else fb=`It's <b>${esc(p.n)}</b>. Region: ${esc(p.s||p.r)}.`;
-  } else if(S.hinted) fb=`Hint: it's in <b>${esc(p.s||p.r)}</b> (flashed on the map).`;
+    else fb=`It's <b>${esc(p.n)}</b>. Region: ${esc(regTxt(p))}.`;
+  } else if(S.hinted&&S.mode==='find') fb=p.k==='c'?`Hint: it's in <b>${esc(p.s||p.r)}</b> (flashed on the map).`:p.t==='Ocean'?`Hint: it's one of the five <b>oceans</b>.`:`Hint: it's a <b>${esc(p.t.toLowerCase())}</b>, ${p.R.length?'in '+esc(regTxt(p)):'near Antarctica'}.`;
   const btns=S.done?`<button class="next" id="nx">Next</button>`:`<button id="hint">Hint</button><button id="skip">Skip</button>`;
   if(S.mode==='find'){
-    c.innerHTML=`<div class="ask"><div class="k">Tap this country on the map</div><span class="flag">${esc(p.f)}</span><div class="big">${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
+    c.innerHTML=`<div class="ask"><div class="k">Tap this ${p.k==='s'?esc(p.t.toLowerCase()):KIND[p.k].one} on the map</div>${p.f?`<span class="flag">${esc(p.f)}</span>`:''}<div class="big"${p.f?'':' style="grid-column:1/3"'}>${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
   } else {
-    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">Which country is this?</div><div class="acts">${btns}</div></div>
+    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">${KIND[S.cat].q}</div><div class="acts">${btns}</div></div>
     <div id="opts">${S.opts.map((o,i)=>{const on=o.properties.n;let k='';if(S.done){if(o===t)k='ok';else if(f===o)k='no'}return `<button data-i="${i}" class="${k}" ${S.done?'disabled':''}>${esc(on)}</button>`}).join('')}</div><div id="fb">${fb}</div>`;
   }
 }
@@ -295,6 +316,7 @@ $('card').addEventListener('click',e=>{
   else if(b.id==='hint'&&!S.hinted){
     S.hinted=true;const sub=S.t.properties.s;
     if(S.mode==='name'){const wrong=S.opts.filter(o=>o!==S.t);const x=wrong[Math.floor(Math.random()*wrong.length)];S.opts=S.opts.filter(o=>o!==x);card();return}
+    if(S.t.properties.k!=='c'){card();return}
     const ns=quiz.filter(f=>f.properties.s===sub);
     gc.selectAll('path').filter(f=>ns.includes(f)).classed('flash',true);
     gm.selectAll('circle').filter(f=>ns.includes(f)).classed('flash',true);
@@ -304,18 +326,26 @@ $('card').addEventListener('click',e=>{
   else if(b.dataset.i!=null&&!S.done){const o=S.opts[+b.dataset.i];grade(o===S.t,o)}
 });
 
-document.querySelector('.seg').addEventListener('click',e=>{
+$('modes').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;setMode(b.dataset.mode);
 });
+$('cats').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;setCat(b.dataset.cat);
+});
+function setCat(c){
+  S.cat=c;document.querySelectorAll('#cats button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===c));
+  S.recent=[];S.picked=null;clearTimeout(S.timer);stats();
+  if(S.mode==='explore'){S.done=true;S.mark=null;labels=[];place();ring(null);paint();card()}else next();
+}
 function setMode(m){
-  S.mode=m;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
+  S.mode=m;document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
   S.picked=null;clearTimeout(S.timer);
   if(m==='explore'){S.done=true;S.mark=null;labels=[];place();ring(null);paint();card()}else next();
 }
 $('regions').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;S.region=b.dataset.r;
   document.querySelectorAll('#regions button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  S.recent=[];layout();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
+  S.recent=[];layout();stats();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
 });
 $('zin').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1.8);
 $('zout').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1/1.8);
@@ -325,15 +355,18 @@ function stats(){
   $('streak').textContent=S.streak;$('best').textContent=S.best;
   let r=0,w=0;for(const k in S.stats){r+=S.stats[k].r;w+=S.stats[k].w}
   $('acc').textContent=r+w?Math.round(100*r/(r+w))+'%':'–';
+  $('barsh').textContent=`How well you know the ${KIND[S.cat].none}`;
   $('bars').innerHTML=Object.keys(REG).map(g=>{
-    const pool=quiz.filter(f=>g==='World'||f.properties.r===g),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
-    return `<div class="row"><span>${g}</span><div class="track"><i style="width:${100*L/pool.length}%"></i></div><span>${L}/${pool.length}</span></div>`}).join('');
+    const pool=quiz.filter(f=>f.properties.k===S.cat&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
+    if(!pool.length)return '';
+    return `<div class="row"><span>${g==='World'?'All':SHORT[g]||g}</span><div class="track"><i style="width:${100*L/pool.length}%"></i></div><span>${L}/${pool.length}</span></div>`}).join('');
   const tr=Object.entries(S.stats).filter(([n,s])=>s.w>0&&s.b<3).sort((a,b)=>(b[1].w-b[1].r)-(a[1].w-a[1].r)).slice(0,10);
-  $('trouble').innerHTML=tr.length?tr.map(([n,s])=>`<button data-n="${esc(n)}">${esc(n)}<small>missed ${s.w}×</small></button>`).join(''):'<p>Nothing yet. Missed countries will show up here.</p>';
+  $('trouble').innerHTML=tr.length?tr.map(([n,s])=>`<button data-n="${esc(n)}">${esc(n)}<small>missed ${s.w}×</small></button>`).join(''):'<p>Nothing yet. Places you miss will show up here.</p>';
 }
 $('trouble').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const f=quiz.find(q=>q.properties.n===b.dataset.n);if(!f)return;
-  if(S.region!=='World'&&f.properties.r!==S.region)document.querySelector('#regions button[data-r="World"]').click();
+  if(S.region!=='World'&&!f.properties.R.includes(S.region))document.querySelector('#regions button[data-r="World"]').click();
+  if(f.properties.k!==S.cat)setCat(f.properties.k);
   setMode('explore');S.picked=f;labels=[];label(f);paint();card();focus(f);$('stage').scrollIntoView({behavior:'smooth',block:'center'});
 });
 $('reset').onclick=e=>{
@@ -342,10 +375,16 @@ $('reset').onclick=e=>{
 };
 
 async function load(){
-  const res=await fetch('countries.json');const rd=res.body.getReader();let n=0,parts=[];
-  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('load').textContent=`Loading map… ${Math.round(n/1024)} KB`}
-  const topo=JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
-  feats=topojson.feature(topo,topo.objects.countries).features;quiz=feats.filter(f=>f.properties.q);
+  let n=0;
+  const get=async u=>{const res=await fetch(u);if(!res.ok)throw 0;const rd=res.body.getReader(),parts=[];
+    for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('load').textContent=`Loading map… ${Math.round(n/1024)} KB`}
+    return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()))};
+  const[topo,wt]=await Promise.all([get('countries.json'),get('water.json')]);
+  feats=topojson.feature(topo,topo.objects.countries).features;
+  for(const f of feats){f.properties.k='c';f.properties.R=[f.properties.r]}
+  seas=topojson.feature(wt,wt.objects.seas).features;lakes=topojson.feature(wt,wt.objects.lakes).features;
+  for(const f of [...seas,...lakes]){f.properties.q=1;f.properties.R=f.properties.r}
+  quiz=[...feats.filter(f=>f.properties.q),...seas,...lakes];
   $('load').remove();layout();stats();next();
   new ResizeObserver(()=>{const k=labels.slice();layout();labels=k;place();if(S.mode==='name'&&!S.done){ring(S.t);focus(S.t,0)}}).observe($('stage'));
 }

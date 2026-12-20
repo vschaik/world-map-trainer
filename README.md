@@ -1,10 +1,12 @@
 # World map trainer
 
-A small offline-capable web app for learning to recognise the world's countries on a map.
+A small offline-capable web app for learning to recognise places on a world map:
+201 countries (all 193 UN members plus 8 others), 98 oceans, seas, gulfs and bays, and 90 lakes.
+Each category can be practised for the whole world or one continent at a time.
 
-- **Find it**: tap the named country.
-- **Name it**: pick the highlighted country from four neighbours.
-- **Explore**: tap any country to see its name, flag and capital.
+- **Find it**: tap the named place.
+- **Name it**: pick the highlighted place from four nearby choices.
+- **Explore**: tap anything to see its name and details.
 
 Missed countries come back more often until you get them right three times in a row.
 Progress is stored in each person's own browser (localStorage) and never leaves their device.
@@ -32,6 +34,6 @@ If you change any file, also change `VERSION` in `sw.js`, so that installed copi
 
 ## Credits and licences
 
-- Map shapes: Natural Earth (public domain), via the world-atlas package (ISC).
+- Map shapes: Natural Earth (public domain): countries via the world-atlas package (ISC); seas and lakes from Natural Earth's marine areas and lakes layers.
 - Country names, regions, capitals and flags: mledoze/countries (ODbL 1.0). If you redistribute `countries.json`, keep this attribution.
 - d3 and topojson-client (ISC). Fonts: Outfit and Inter (SIL Open Font License).
