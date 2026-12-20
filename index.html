@@ -50,7 +50,7 @@ button.pill[aria-pressed=false] b{color:var(--dim)}
 </style>
 <header class="wrap">
   <h1>World map trainer</h1>
-  <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="true" title="Ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories <b>on</b></button></div>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="false" title="Ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories <b>off</b></button></div>
 </header>
 <div class="wrap bar">
   <div class="seg" id="modes" role="group" aria-label="Mode">
@@ -159,8 +159,8 @@ const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','F
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={mode:'find',cat:'c',region:'World',terr:true,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
-try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')!=='0'}catch(e){}
+const S={mode:'find',cat:'c',region:'World',terr:false,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
+try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1'}catch(e){}
 const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
 try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
