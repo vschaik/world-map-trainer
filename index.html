@@ -168,6 +168,7 @@ const svg=d3.select('#map'),root=svg.append('g'),gs=root.append('g'),gc=root.app
 let seas=[],lakes=[];
 const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'},m:{one:'place',q:'',all:'All',none:'places'}};
 const catOk=f=>S.cat==='m'||f.properties.k===S.cat;
+const word=p=>p.k==='c'?(p.st&&!p.pa?'place':'country'):p.k==='s'?p.t.toLowerCase():'lake';
 const regTxt=p=>p.k==='c'?(p.s||p.r):(p.R.length?p.R.join(' and '):'Open ocean');
 const bg=svg.insert('rect',':first-child').attr('fill','transparent');
 
@@ -216,6 +217,7 @@ function cls(f){
   if(!p.q)return 'c land';
   if(!catOk(f))return p.k==='c'?'c land':base+' off';
   if(S.mark&&S.mark[n])return base+' on '+S.mark[n];
+  if(p.pa&&S.t&&p.pa===S.t.properties.n){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
   if(S.mode==='name'&&S.t===f&&!S.done)return base+' on tgt';
   if(S.mode==='explore'&&S.picked===f)return base+' on sel';
   return inReg(f)?base+' on':base+' off';
@@ -251,8 +253,8 @@ function next(){
 }
 
 function options(t){
-  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k);
-  let o=sh(same.filter(f=>p.k==='c'?f.properties.s===p.s:(p.t==='Ocean'?f.properties.t==='Ocean':false)));
+  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k&&f.properties.pa!==p.n&&f.properties.n!==p.pa);
+  let o=sh(same.filter(f=>p.k==='c'?(p.pa?f.properties.pa===p.pa:f.properties.s===p.s):(p.t==='Ocean'?f.properties.t==='Ocean':false)));
   if(p.k!=='c'&&p.t!=='Ocean'){const g=t.g||(t.g=d3.geoCentroid(t));o=sh(same.filter(f=>f.properties.t!=='Ocean').map(f=>[f,d3.geoDistance(g,f.g||(f.g=d3.geoCentroid(f)))]).sort((x,y)=>x[1]-y[1]).slice(0,6).map(x=>x[0]))}
   if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f)&&f.properties.R.some(x=>p.R.includes(x)))));
   if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f))));
@@ -299,7 +301,7 @@ function card(ok,f){
     if(q.k!=='c'){c.innerHTML=`<div class="ask"><div class="k">${esc(q.t)}</div><div class="big" style="grid-column:1/-1">${esc(q.n)}</div></div>
     <div class="facts"><span>${q.k==='s'?'Borders':'Region'} <b>${esc(regTxt(q))}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;return}
     c.innerHTML=`<div class="ask"><div class="k">${esc(q.s||q.r)}</div><span class="flag">${esc(q.f)}</span><div class="big">${esc(q.n)}</div></div>
-    <div class="facts"><span>Capital <b>${esc(q.c||'—')}</b></span><span>Region <b>${esc(q.r)}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;
+    <div class="facts">${q.st?`<span>Status <b>${esc(q.st)}</b></span>`:''}<span>Capital <b>${esc(q.c||'—')}</b></span><span>Region <b>${esc(q.r)}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;
     return;
   }
   let fb='';
@@ -310,9 +312,9 @@ function card(ok,f){
   } else if(S.hinted&&S.mode==='find') fb=p.k==='c'?`Hint: it's in <b>${esc(p.s||p.r)}</b> (flashed on the map).`:p.t==='Ocean'?`Hint: it's one of the five <b>oceans</b>.`:`Hint: it's a <b>${esc(p.t.toLowerCase())}</b>, ${p.R.length?'in '+esc(regTxt(p)):'near Antarctica'}.`;
   const btns=S.done?`<button class="next" id="nx">Next</button>`:`<button id="hint">Hint</button><button id="skip">Skip</button>`;
   if(S.mode==='find'){
-    c.innerHTML=`<div class="ask"><div class="k">Tap this ${p.k==='s'?esc(p.t.toLowerCase()):KIND[p.k].one} on the map</div>${p.f?`<span class="flag">${esc(p.f)}</span>`:''}<div class="big"${p.f?'':' style="grid-column:1/3"'}>${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
+    c.innerHTML=`<div class="ask"><div class="k">Tap this ${esc(word(p))} on the map</div>${p.f?`<span class="flag">${esc(p.f)}</span>`:''}<div class="big"${p.f?'':' style="grid-column:1/3"'}>${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
   } else {
-    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">${KIND[t.properties.k].q}</div><div class="acts">${btns}</div></div>
+    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">${t.properties.k==='c'&&t.properties.st&&!t.properties.pa?'Which place is this?':KIND[t.properties.k].q}</div><div class="acts">${btns}</div></div>
     <div id="opts">${S.opts.map((o,i)=>{const on=o.properties.n;let k='';if(S.done){if(o===t)k='ok';else if(f===o)k='no'}return `<button data-i="${i}" class="${k}" ${S.done?'disabled':''}>${esc(on)}</button>`}).join('')}</div><div id="fb">${fb}</div>`;
   }
 }
