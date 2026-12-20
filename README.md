@@ -1,8 +1,17 @@
 # World map trainer
 
-A small offline-capable web app for learning to recognise places on a world map:
-252 countries and territories, 98 oceans, seas, gulfs and bays, and 91 lakes.
-Each category, or all of them mixed, can be practised for the whole world, one continent, or the Arctic or Antarctic.
+A small offline-capable web app for learning to recognise places on a world map.
+
+**Use it here: https://vschaik.github.io/world-map-trainer/**
+
+Choose what to learn:
+
+- **Countries**: 202 countries, or 252 with the **Territories** switch turned on (it is off by default)
+- **Seas**: 98 oceans, seas, gulfs and bays
+- **Lakes**: 91 lakes
+- **Mixed**: all of the above together
+
+Practise the whole world, one continent, or the Arctic or Antarctic, in one of three modes:
 
 - **Find it**: tap the named place.
 - **Name it**: pick the highlighted place from four nearby choices.
@@ -53,7 +62,7 @@ From Natural Earth's 1:50m lakes layer: the largest lakes by area, plus well-kno
 
 - **Countries and territories:** the continent comes from the mledoze/countries dataset, which follows the UN's regional groupings, with the Americas split into North America (including Central America and the Caribbean) and South America. The US Minor Outlying Islands are placed in Oceania because almost all of them are in the Pacific.
 - **Seas and lakes:** each one is assigned to every continent whose coast or land is closest to at least a fifth of its outline. A sea can therefore belong to more than one region: the Mediterranean is in Europe and Africa, the Red Sea in Africa and Asia. Russia east of the Urals counts as Asia for this. The five oceans are only in **World**.
-- **Arctic:** the eight Arctic countries (Russia, Canada, United States, Norway, Sweden, Finland, Iceland, and Greenland), plus Svalbard and Jan Mayen, and any sea or lake whose centre lies north of 64°N.
+- **Arctic:** the countries with land inside the Arctic Circle (Russia, Canada, the United States, Norway, Sweden, Finland and Iceland), plus Greenland, Svalbard and Jan Mayen, and any sea or lake whose centre lies north of 64°N.
 - **Antarctic:** places the countries dataset assigns to the Antarctic (South Georgia, the French Southern and Antarctic Lands, Heard Island and McDonald Islands), plus any sea whose centre lies south of 55°S.
 - **World** includes everything in the selected category.
 
