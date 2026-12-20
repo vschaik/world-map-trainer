@@ -200,16 +200,16 @@ function layout(){
   gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gl.selectAll('path').data(lakes).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
-  gm.selectAll('circle').data(quiz.filter(f=>f.a<15)).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
+  gm.selectAll('circle').data(quiz.filter(f=>f.a<60)).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
   zoom.translateExtent([[-w*.2,-h*.2],[w*1.2,h*1.2]]);
   svg.call(zoom.transform,d3.zoomIdentity);
   paint();
 }
 
-const zoom=d3.zoom().scaleExtent([1,40]).on('zoom',e=>{T=e.transform;root.attr('transform',T);sizeMarks();place()});
+const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{T=e.transform;root.attr('transform',T);sizeMarks();place()});
 svg.call(zoom).on('dblclick.zoom',null);
 bg.on('click',e=>pick(null,e));
-function sizeMarks(){const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<15?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
+function sizeMarks(){const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
 
 function paint(){
   for(const g of [gs,gc,gl])g.selectAll('path').attr('class',f=>cls(f));
@@ -237,7 +237,7 @@ function focus(f,ms=650){
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
   const[[x0,y0],[x1,y1]]=f.bb;
   const bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);
-  const k=Math.max(1,Math.min(10,.3*Math.min(w/bw,h/bh)));
+  const k=Math.max(1,Math.min(40,.3*Math.min(w/bw,h/bh)));
   const[cx,cy]=f.c;
   svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
@@ -265,6 +265,16 @@ function options(t){
   return d3.shuffle([t,...o.slice(0,3)]);
 }
 
+// the small place closest to a tap, if one lies within about a fingertip (22 px)
+function nearest(e){
+  if(!e)return null;
+  const[x,y]=d3.pointer(e,root.node());let best=null,bd=22;
+  for(const g of quiz){
+    if(!inReg(g)||g.a*T.k*T.k>=900)continue;
+    for(const[[x0,y0],[x1,y1]]of g.pb){const d=Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k;if(d<bd){bd=d;best=g}}
+  }
+  return best;
+}
 function near(e,t){
   if(!e)return false;
   const[x,y]=d3.pointer(e,root.node());
@@ -273,7 +283,7 @@ function near(e,t){
 }
 
 function pick(f,e){
-  if(S.mode==='explore'){if(!f||!isQ(f)||!catOk(f))return;S.picked=f;labels=[];label(f);paint();card();return}
+  if(S.mode==='explore'){if(!f||!isQ(f)||!catOk(f)||!inReg(f))f=nearest(e);if(!f)return;S.picked=f;labels=[];label(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
   const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&fam(S.t).some(g=>d3.geoContains(g,ll))})();
   if(f&&(!isQ(f)||!catOk(f))&&!near(e,S.t)&&!inside)return;
