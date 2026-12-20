@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>World map trainer</title>
+<meta name="description" content="Learn to recognise every country on a world map. Find it, name it, or explore, region by region.">
+<meta name="theme-color" content="#0d3350">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Map trainer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:Outfit;font-weight:500;font-display:swap;src:url(fonts/outfit-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Outfit;font-weight:700;font-display:swap;src:url(fonts/outfit-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:light-dark(#0d3350,#071c2c);--sea:light-dark(#11466b,#0b2a42);--panel:light-dark(#0a2a43,#0b2335);--land:light-dark(#efe3c6,#cdbf9e);--edge:light-dark(#8a7a5a,#6b5e45);--off:light-dark(#3b6584,#1f4762);--ink:#f5f0e4;--dim:#a9c0d3;--acc:#ff6b4a;--ok:#3ddc8f;--line:#ffffff1f}
+:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:#ffffff14}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px}
+header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-space:nowrap}
+.pills{display:flex;gap:6px}
+.pill{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--dim);white-space:nowrap}
+.pill b{color:var(--ink);font-weight:600}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:10px}
+.seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
+.seg button{background:none;min-height:40px;padding:0 10px;font-weight:500;color:var(--dim);flex:1}
+.seg button[aria-pressed=true]{background:var(--acc);color:#1a0d08}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 420px}
+.chips button{flex:none;min-height:36px;border-radius:999px;font-size:14px;padding:0 12px;background:var(--panel);color:var(--dim)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="wrap">
+  <h1>World map trainer</h1>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span></div>
+</header>
+<div class="wrap bar">
+  <div class="seg" role="group" aria-label="Mode">
+    <button data-mode="find" aria-pressed="true">Find it</button>
+    <button data-mode="name" aria-pressed="false">Name it</button>
+    <button data-mode="explore" aria-pressed="false">Explore</button>
+  </div>
+  <div class="chips" id="regions" role="group" aria-label="Region"></div>
+</div>
+
+<style>
+#stage{position:relative;height:clamp(260px,min(calc(100svh - 380px),70vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
+#map{width:100%;height:100%;display:block}
+#map path{fill:var(--land);stroke:var(--edge);stroke-width:.6px;vector-effect:non-scaling-stroke;transition:fill .25s}
+#map path.off{fill:var(--off);stroke:#ffffff22}
+#map path.flash{fill:#ffd27a}
+#map path.sel{fill:#ffd27a}
+#map path.tgt,#map circle.tgt{fill:var(--acc)}
+#map path.hit,#map circle.hit{fill:var(--ok)}
+#map path.bad,#map circle.bad{fill:#ff9f8a}
+#map circle{fill:var(--land);stroke:var(--edge);stroke-width:1px;vector-effect:non-scaling-stroke;fill-opacity:.9}
+#map circle.off{display:none}
+#map .ring{fill:none;stroke:var(--acc);stroke-width:2.5px;animation:pulse 1.2s ease-out infinite}
+@keyframes pulse{from{stroke-opacity:1}to{stroke-opacity:0}}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-130%);background:#07192aee;color:var(--ink);font-size:14px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap}
+.lab.ok{background:var(--ok);color:#06261a}.lab.bad{background:#ff9f8a;color:#3a0d04}
+.zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:40px;min-height:40px;padding:0;background:#07192acc;font-size:20px}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+</style>
+<div class="wrap" style="padding:0"><div id="stage">
+  <svg id="map" aria-label="World map"></svg>
+  <div id="labels"></div>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view">⤢</button></div>
+  <div id="load">Loading map…</div>
+</div></div>
+
+<style>
+#card{background:var(--panel);padding:12px 16px 14px;display:grid;gap:10px}
+.ask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 10px}
+.ask .k{font-size:13px;color:var(--dim);grid-column:1/-1}
+.big{font-size:clamp(22px,5.5vw,40px);font-weight:700}
+.ask>.big:first-child{grid-column:1/3}
+.flag{font-size:28px;line-height:1}
+.acts{display:flex;gap:6px}
+.acts button{padding:0 12px}
+.next{background:var(--acc);color:#1a0d08;font-weight:600}
+#opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#opts button{min-height:48px;text-align:left;font-weight:500;background:#ffffff12;font-size:16px;line-height:1.2;padding:8px 14px}
+#opts button.ok{background:var(--ok);color:#06261a}#opts button.no{background:#ff9f8a;color:#3a0d04}
+#fb{min-height:24px;color:var(--dim)}
+#fb b{color:var(--ink)}
+.facts{display:flex;gap:20px;flex-wrap:wrap;color:var(--dim);font-size:15px}.facts b{color:var(--ink);font-weight:600}
+</style>
+<div class="wrap" style="padding:0"><section id="card" aria-live="polite"></section></div>
+
+<style>
+#prog{padding-top:28px;padding-bottom:40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+#prog h2{font-size:24px;margin-bottom:6px}
+#prog p{margin:0 0 14px;color:var(--dim);font-size:15px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.track{height:12px;background:#ffffff14;border-radius:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--ok);border-radius:6px}
+.row span:last-child{text-align:right;color:var(--dim)}
+#trouble{display:flex;flex-wrap:wrap;gap:8px}
+#trouble button{background:#ff6b4a22;font-size:15px;min-height:40px}
+#trouble button small{color:var(--dim);margin-left:6px}
+#reset{margin-top:18px;background:none;color:var(--dim);text-decoration:underline;padding:0}
+</style>
+<section id="prog" class="wrap">
+  <div><h2>How well you know each region</h2><p>A country counts as learned after three correct answers in a row.</p><div id="bars"></div></div>
+  <div><h2>Needs work</h2><p>Your most-missed countries come up more often. Tap one to see where it is.</p><div id="trouble"></div><button id="reset">Reset my progress</button></div>
+</section>
+<footer class="wrap" style="padding-bottom:28px;font-size:13px;color:var(--dim)">Map data: <a style="color:inherit" href="https://www.naturalearthdata.com/">Natural Earth</a> via world-atlas. Country names, regions and capitals: <a style="color:inherit" href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Your progress is stored only on this device.</footer>
+
+<script src="lib/d3.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script>
+{
+const REG={
+  'World':{rot:-11},
+  'Africa':{rot:-17,box:[-19,-36,52,38]},
+  'Europe':{rot:-15,box:[-25,34,42,71]},
+  'Asia':{rot:-90,box:[26,-11,146,55]},
+  'North America':{rot:95,box:[-168,7,-53,72]},
+  'South America':{rot:60,box:[-82,-56,-34,13]},
+  'Oceania':{rot:-165,box:[112,-48,188,2]}
+};
+const W8=[8,5,3,2,1,.5];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const S={mode:'find',region:'World',t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
+try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0}catch(e){}
+const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
+try{navigator.storage?.persist?.()}catch(e){}
+const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
+
+let feats=[],quiz=[],proj,path,T=d3.zoomIdentity,labels=[];
+const svg=d3.select('#map'),root=svg.append('g'),gc=root.append('g'),gm=root.append('g'),gr=root.append('g');
+const bg=svg.insert('rect',':first-child').attr('fill','transparent');
+
+const SHORT={'North America':'N. America','South America':'S. America'};
+$('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-pressed="${r==='World'}">${SHORT[r]||r}</button>`).join('');
+
+const inReg=f=>f.properties.q&&(S.region==='World'||f.properties.r===S.region);
+
+function layout(){
+  const el=$('stage'),w=el.clientWidth,h=el.clientHeight,R=REG[S.region];
+  svg.attr('viewBox',[0,0,w,h]);bg.attr('width',w).attr('height',h);
+  proj=d3.geoNaturalEarth1().rotate([R.rot,0]);
+  let obj;
+  if(R.box){const[a,b,c,d]=R.box,pts=[];for(let x=a;x<=c;x+=2){pts.push([x,b],[x,d])}for(let y=b;y<=d;y+=2){pts.push([a,y],[c,y])}obj={type:'MultiPoint',coordinates:pts}}
+  else obj={type:'FeatureCollection',features:feats};
+  proj.fitExtent([[12,12],[w-12,h-12]],obj);
+  path=d3.geoPath(proj);
+  for(const f of feats){
+    let best=null,ba=-1;
+    const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
+    for(const p of polys){const a=path.area(p);if(a>ba){ba=a;best=p}}
+    f.c=path.centroid(best);f.a=path.area(f);
+  }
+  gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
+  gm.selectAll('circle').data(quiz.filter(f=>f.a<15)).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
+  zoom.translateExtent([[-w*.2,-h*.2],[w*1.2,h*1.2]]);
+  svg.call(zoom.transform,d3.zoomIdentity);
+  paint();
+}
+
+const zoom=d3.zoom().scaleExtent([1,40]).on('zoom',e=>{T=e.transform;root.attr('transform',T);sizeMarks();place()});
+svg.call(zoom).on('dblclick.zoom',null);
+bg.on('click',e=>pick(null,e));
+function sizeMarks(){gm.selectAll('circle').attr('r',5.5/T.k).style('display',f=>f.a*T.k*T.k<15?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
+
+function paint(){
+  gc.selectAll('path').attr('class',f=>cls(f));
+  gm.selectAll('circle').attr('class',f=>cls(f));
+  sizeMarks();
+}
+function cls(f){
+  const n=f.properties.n;
+  if(S.mark&&S.mark[n])return S.mark[n];
+  if(S.mode==='name'&&S.t===f&&!S.done)return 'tgt';
+  if(S.mode==='explore'&&S.picked===f)return 'sel';
+  return inReg(f)?'':'off';
+}
+
+function label(f,c){labels.push({f,c});place()}
+function place(){
+  $('labels').innerHTML=labels.map(l=>{const[x,y]=T.apply(l.f.c);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(l.f.properties.n)}</div>`}).join('');
+}
+function ring(f){gr.selectAll('circle').data(f&&f.a<400?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
+
+function focus(f,ms=650){
+  const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
+  const[[x0,y0],[x1,y1]]=path.bounds(f);
+  let bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);
+  if(bw>w*.6){bw=4;bh=4}
+  const k=Math.max(1,Math.min(10,.3*Math.min(w/bw,h/bh)));
+  const[cx,cy]=f.c;
+  svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+}
+
+function next(){
+  S.done=false;S.hinted=false;S.mark=null;labels=[];place();ring(null);
+  const pool=quiz.filter(inReg);
+  const cand=pool.filter(f=>!S.recent.includes(f.properties.n));
+  const ws=cand.map(f=>{const s=S.stats[f.properties.n];return s?W8[s.b]:3});
+  let r=Math.random()*d3.sum(ws),i=0;while(r>ws[i]&&i<ws.length-1){r-=ws[i];i++}
+  S.t=cand[i];S.recent=[S.t.properties.n,...S.recent].slice(0,Math.min(6,pool.length-1));
+  if(T.k>1.01)svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
+  if(S.mode==='name'){S.opts=options(S.t);setTimeout(()=>focus(S.t),T.k>1.01?520:0)}
+  paint();card();
+  if(S.mode==='name')ring(S.t);
+}
+
+function options(t){
+  const p=t.properties,sh=a=>d3.shuffle(a.slice());
+  let o=sh(quiz.filter(f=>f!==t&&f.properties.s===p.s));
+  if(o.length<3)o=o.concat(sh(quiz.filter(f=>f!==t&&f.properties.r===p.r&&!o.includes(f))));
+  if(o.length<3)o=o.concat(sh(quiz.filter(f=>f!==t&&!o.includes(f))));
+  return d3.shuffle([t,...o.slice(0,3)]);
+}
+
+function near(e,t){
+  if(!e)return false;
+  const[x,y]=d3.pointer(e,root.node());
+  const[[x0,y0],[x1,y1]]=path.bounds(t);
+  const dx=Math.max(x0-x,0,x-x1),dy=Math.max(y0-y,0,y-y1);
+  return Math.hypot(dx,dy)*T.k<14&&t.a*T.k*T.k<900;
+}
+
+function pick(f,e){
+  if(S.mode==='explore'){if(!f||!f.properties.q)return;S.picked=f;labels=[];label(f);paint();card();return}
+  if(S.mode!=='find'||S.done||!S.t)return;
+  if(f&&!f.properties.q&&!near(e,S.t))return;
+  const ok=f===S.t||near(e,S.t);
+  if(!ok&&!f)return;
+  grade(ok,f);
+}
+
+function grade(ok,f){
+  const t=S.t,n=t.properties.n,s=st(n);S.done=true;
+  if(ok){s.r++;if(!S.hinted)s.b=Math.min(5,s.b+1);S.streak++;S.best=Math.max(S.best,S.streak)}
+  else{s.w++;s.b=0;S.streak=0}
+  save();
+  S.mark={[n]:'hit'};
+  if(!ok&&f)S.mark[f.properties.n]='bad';
+  labels=[];
+  label(t,'ok');if(!ok&&f)label(f,'bad');if(S.mode==='find'&&!ok)focus(t);
+  ring(null);paint();card(ok,f);stats();
+  if(ok)S.timer=setTimeout(()=>{if(S.done)next()},S.mode==='find'?1100:1300);
+}
+
+function card(ok,f){
+  const t=S.t,p=t&&t.properties,c=$('card');
+  if(S.mode==='explore'){
+    const g=S.picked;
+    if(!g){c.innerHTML=`<div class="ask"><div class="k">Explore</div><div class="big" style="grid-column:1/-1">Tap any country</div></div><div id="fb">Pinch or use + and − to zoom in on small countries.</div>`;return}
+    const q=g.properties,s=S.stats[q.n];
+    c.innerHTML=`<div class="ask"><div class="k">${esc(q.s||q.r)}</div><span class="flag">${esc(q.f)}</span><div class="big">${esc(q.n)}</div></div>
+    <div class="facts"><span>Capital <b>${esc(q.c||'—')}</b></span><span>Region <b>${esc(q.r)}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;
+    return;
+  }
+  let fb='';
+  if(S.done){
+    if(ok)fb=`<b>Correct.</b> Region: ${esc(p.s||p.r)}.`;
+    else if(S.mode==='find')fb=f?`That's <b>${esc(f.properties.n)}</b>. ${esc(p.n)} is shown in green.`:`${esc(p.n)} is shown in green.`;
+    else fb=`It's <b>${esc(p.n)}</b>. Region: ${esc(p.s||p.r)}.`;
+  } else if(S.hinted) fb=`Hint: it's in <b>${esc(p.s||p.r)}</b> (flashed on the map).`;
+  const btns=S.done?`<button class="next" id="nx">Next</button>`:`<button id="hint">Hint</button><button id="skip">Skip</button>`;
+  if(S.mode==='find'){
+    c.innerHTML=`<div class="ask"><div class="k">Tap this country on the map</div><span class="flag">${esc(p.f)}</span><div class="big">${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
+  } else {
+    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">Which country is this?</div><div class="acts">${btns}</div></div>
+    <div id="opts">${S.opts.map((o,i)=>{const on=o.properties.n;let k='';if(S.done){if(o===t)k='ok';else if(f===o)k='no'}return `<button data-i="${i}" class="${k}" ${S.done?'disabled':''}>${esc(on)}</button>`}).join('')}</div><div id="fb">${fb}</div>`;
+  }
+}
+
+$('card').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='nx'){clearTimeout(S.timer);next()}
+  else if(b.id==='skip'){const s=st(S.t.properties.n);s.b=Math.max(0,s.b-1);save();next()}
+  else if(b.id==='hint'&&!S.hinted){
+    S.hinted=true;const sub=S.t.properties.s;
+    if(S.mode==='name'){const wrong=S.opts.filter(o=>o!==S.t);const x=wrong[Math.floor(Math.random()*wrong.length)];S.opts=S.opts.filter(o=>o!==x);card();return}
+    const ns=quiz.filter(f=>f.properties.s===sub);
+    gc.selectAll('path').filter(f=>ns.includes(f)).classed('flash',true);
+    gm.selectAll('circle').filter(f=>ns.includes(f)).classed('flash',true);
+    setTimeout(()=>{gc.selectAll('path').classed('flash',false);gm.selectAll('circle').classed('flash',false)},1600);
+    card();
+  }
+  else if(b.dataset.i!=null&&!S.done){const o=S.opts[+b.dataset.i];grade(o===S.t,o)}
+});
+
+document.querySelector('.seg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;setMode(b.dataset.mode);
+});
+function setMode(m){
+  S.mode=m;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
+  S.picked=null;clearTimeout(S.timer);
+  if(m==='explore'){S.done=true;S.mark=null;labels=[];place();ring(null);paint();card()}else next();
+}
+$('regions').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;S.region=b.dataset.r;
+  document.querySelectorAll('#regions button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  S.recent=[];layout();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
+});
+$('zin').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1.8);
+$('zout').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1/1.8);
+$('zreset').onclick=()=>svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity);
+
+function stats(){
+  $('streak').textContent=S.streak;$('best').textContent=S.best;
+  let r=0,w=0;for(const k in S.stats){r+=S.stats[k].r;w+=S.stats[k].w}
+  $('acc').textContent=r+w?Math.round(100*r/(r+w))+'%':'–';
+  $('bars').innerHTML=Object.keys(REG).map(g=>{
+    const pool=quiz.filter(f=>g==='World'||f.properties.r===g),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
+    return `<div class="row"><span>${g}</span><div class="track"><i style="width:${100*L/pool.length}%"></i></div><span>${L}/${pool.length}</span></div>`}).join('');
+  const tr=Object.entries(S.stats).filter(([n,s])=>s.w>0&&s.b<3).sort((a,b)=>(b[1].w-b[1].r)-(a[1].w-a[1].r)).slice(0,10);
+  $('trouble').innerHTML=tr.length?tr.map(([n,s])=>`<button data-n="${esc(n)}">${esc(n)}<small>missed ${s.w}×</small></button>`).join(''):'<p>Nothing yet. Missed countries will show up here.</p>';
+}
+$('trouble').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const f=quiz.find(q=>q.properties.n===b.dataset.n);if(!f)return;
+  if(S.region!=='World'&&f.properties.r!==S.region)document.querySelector('#regions button[data-r="World"]').click();
+  setMode('explore');S.picked=f;labels=[];label(f);paint();card();focus(f);$('stage').scrollIntoView({behavior:'smooth',block:'center'});
+});
+$('reset').onclick=e=>{
+  const b=e.target;if(b.dataset.arm){S.stats={};S.best=0;S.streak=0;save();stats();b.textContent='Reset my progress';delete b.dataset.arm}
+  else{b.dataset.arm=1;b.textContent='Tap again to erase all progress';setTimeout(()=>{delete b.dataset.arm;b.textContent='Reset my progress'},4000)}
+};
+
+async function load(){
+  const res=await fetch('countries.json');const rd=res.body.getReader();let n=0,parts=[];
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('load').textContent=`Loading map… ${Math.round(n/1024)} KB`}
+  const topo=JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+  feats=topojson.feature(topo,topo.objects.countries).features;quiz=feats.filter(f=>f.properties.q);
+  $('load').remove();layout();stats();next();
+  new ResizeObserver(()=>{const k=labels.slice();layout();labels=k;place();if(S.mode==='name'&&!S.done){ring(S.t);focus(S.t,0)}}).observe($('stage'));
+}
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+load().catch(()=>{$('load').textContent='The map could not load. Reload the page to try again.'});
+}
+</script>
+</body>
+</html>
