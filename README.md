@@ -34,7 +34,8 @@ Adjustments to that rule:
 - **Split out of a larger shape:** the Caribbean Netherlands (from the Netherlands); French Guiana, Guadeloupe, Martinique, Réunion and Mayotte (from France); Svalbard and Jan Mayen (from Norway, asked separately although they share one ISO code); Christmas Island and the Cocos (Keeling) Islands (stored together in Natural Earth).
 - **Taken from the more detailed 1:10m map** because the 1:50m map has no shape for them: Tuvalu, Gibraltar and the US Minor Outlying Islands.
 - **Merged:** Ashmore and Cartier Islands are part of Australia's shape.
-- **Not asked:** Tokelau and Bouvet Island (no shape in Natural Earth), and Somaliland, Northern Cyprus and the Siachen Glacier (drawn on the map, but without an ISO code).
+- **Merged into the internationally recognised country:** Somaliland is part of Somalia's shape and Northern Cyprus part of Cyprus's (Natural Earth draws them separately, but neither has an ISO code).
+- **Not asked:** Tokelau and Bouvet Island (no shape in Natural Earth), and the Siachen Glacier (a small disputed area between India and Pakistan, drawn on the map but without an ISO code).
 
 The **Territories** switch in the header turns the 50 dependent territories on or off (it is off by default). With it off, 202 are asked: the UN members, Vatican City, the partially recognised states, Western Sahara and the four UK nations. Overseas parts of a country (French Guiana and the other French overseas departments, Svalbard and Jan Mayen, the Caribbean Netherlands) then simply count as part of France, Norway or the Netherlands.
 
