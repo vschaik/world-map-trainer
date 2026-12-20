@@ -32,7 +32,10 @@ set('Disputed territory', 'ESH');
 set('Partially recognised state', 'TWN', 'PSE', 'UNK');
 
 const region = c => c.region === 'Americas' ? (c.subregion === 'South America' ? 'South America' : 'North America') : c.region;
-const props = c => ({n: c.name.common, r: region(c), s: c.subregion, c: (c.capital || [])[0] || '', f: c.flag || '', q: 1,
+// gaps in the countries dataset
+const FIX = {MAC: {c: 'Macau'}, BES: {f: '\u{1F1F3}\u{1F1F1}'}};
+const props = c => ({n: c.name.common, r: region(c), s: c.subregion || region(c), c: (c.capital || [])[0] || '', f: c.flag || '', q: 1,
+  ...(FIX[c.cca3] || {}),
   ...(ST[c.cca3] ? {st: ST[c.cca3]} : {})});
 
 // merge shapes that share a code (Australia + Ashmore and Cartier Is.)
@@ -144,6 +147,11 @@ for (const f of fc.features) {
 
 const nt = topology({countries: fc}, 1e6);
 const p = presimplify(nt);
+// keep every point of small islands, so tiny places keep their outline instead of collapsing to a dot
+for (const arc of p.arcs) {
+  const xs = arc.map(q => q[0]), ys = arc.map(q => q[1]);
+  if (Math.max(...xs) - Math.min(...xs) < 1 && Math.max(...ys) - Math.min(...ys) < 1) for (const q of arc) q[2] = Infinity;
+}
 const out = quantize(simplify(p, quantile(p, 0.5)), 1e5);
 fs.writeFileSync(path.join(__dirname, '..', 'countries.json'), JSON.stringify(out));
 

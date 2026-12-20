@@ -32,10 +32,10 @@ console.log('seas', Object.keys(seaBy).length, 'missing extras:', EXTRA.filter(n
 
 // ---- lakes ----
 const L = read('ne_50m_lakes.geojson').features;
-const LAKES = {Superior: 0, Nyanza: 'Lake Victoria', Huron: 0, Michigan: 0, Tanganyika: 0, Baikal: 0, 'Great Bear': 0, Malawi: 0,
-  'Great Slave': 0, Erie: 0, Winnipeg: 0, Ontario: 0, Ladoga: 0, Balkhash: 0, Volta: 0, Onega: 0, Saimaa: 0, Zaysan: 0,
-  'Eyre North': 'Lake Eyre', 'Eyre South': 'Lake Eyre', Athabasca: 0, Titicaca: 0, Nicaragua: 0, Turkana: 0, Reindeer: 0,
-  'Issyk-Kul': 0, 'Vänern': 0, Winnipegosis: 0, Torrens: 0, Albert: 0, Nettilling: 0, Taymyr: 0, Mweru: 0, Kariba: 0,
+const LAKES = {Superior: 0, Nyanza: 'Lake Victoria', Huron: 0, Michigan: 0, Tanganyika: 0, Baikal: 0, 'Great Bear': 'Great Bear Lake', Malawi: 0,
+  'Great Slave': 'Great Slave Lake', Erie: 0, Winnipeg: 0, Ontario: 0, Ladoga: 0, Balkhash: 0, Volta: 0, Onega: 0, Saimaa: 0, Zaysan: 0,
+  'Eyre North': 'Lake Eyre', 'Eyre South': 'Lake Eyre', Athabasca: 0, Titicaca: 0, Nicaragua: 0, Turkana: 0, Reindeer: 'Reindeer Lake',
+  'Issyk-Kul': 0, 'Vänern': 0, Winnipegosis: 0, Torrens: 0, Albert: 0, Nettilling: 'Nettilling Lake', Taymyr: 0, Mweru: 0, Kariba: 0,
   Manitoba: 0, 'Päijänne': 0, Nipigon: 0, Woods: 'Lake of the Woods', Urmia: 0, Qinghai: 0, 'Great Salt': 'Great Salt Lake',
   Nasser: 0, Khanka: 0, 'Lagoa Mirim': 'Lagoa Mirim', Van: 0, 'North Aral Sea': 'Aral Sea', 'South Aral Sea': 'Aral Sea',
   'Barsakelmes': 'Aral Sea', Uvs: 'Uvs Lake', Tana: 0, Mistassini: 0, Kivu: 0, 'Khövsgöl Nuur': 'Lake Khövsgöl', Peipus: 0,
@@ -44,7 +44,7 @@ const LAKES = {Superior: 0, Nyanza: 'Lake Victoria', Huron: 0, Michigan: 0, Tang
   Argentino: 0, Okeechobee: 0, Champlain: 0, Sevan: 0, Toba: 0, 'Dead Sea': 'Dead Sea', 'Sea of Galilee': 'Sea of Galilee',
   Geneva: 0, Constance: 0, Neagh: 'Lough Neagh', Balaton: 0, Tahoe: 0, 'Taupō': 'Lake Taupō', Taupo: 'Lake Taupō', Chad: 0,
   Chapala: 0, Managua: 0, Gatun: 'Gatun Lake', Llanquihue: 0, 'Salton Sea': 'Salton Sea', Bangweulu: 0, Rukwa: 0,
-  Tuz: 0, Vygozero: 0, 'Mar Chiquita': 0, Bratsk: 'Bratsk Reservoir', Kuybyshev: 'Kuybyshev Reservoir', Rybinsk: 'Rybinsk Reservoir'};
+  Tuz: 0, Vygozero: 'Lake Vyg', 'Mar Chiquita': 'Mar Chiquita', Bratsk: 'Bratsk Reservoir', Kuybyshev: 'Kuybyshev Reservoir', Rybinsk: 'Rybinsk Reservoir'};
 const lakeBy = {}, seenKeys = new Set();
 for (const f of L) {
   const p = f.properties, key = p.name_en || p.name;
@@ -87,7 +87,17 @@ function regions(g, isLake) {
 }
 const seas = Object.values(seaBy), lakes = Object.values(lakeBy);
 for (const g of seas) g.properties.r = g.properties.t === 'Ocean' ? [] : regions(g, false);
-for (const g of lakes) g.properties.r = regions(g, true);
+// A lake belongs to the region of the country it lies in (Russia east of 60°E counts as Asia);
+// only if its centre is in no country does it fall back to the nearest-coast vote.
+const regionAt = ([x, y]) => {
+  const c = cf.find(f => d3.geoContains(f, [x, y]));
+  if (!c) return null;
+  return c.properties.n === 'Russia' && (x > 60 || x < -160) ? 'Asia' : c.properties.r;
+};
+for (const g of lakes) {
+  const r = regionAt(d3.geoCentroid(g));
+  g.properties.r = r ? [r] : regions(g, true);
+}
 
 const topo = topology({seas: {type: 'FeatureCollection', features: seas}, lakes: {type: 'FeatureCollection', features: lakes}}, 1e6);
 const p = presimplify(topo);

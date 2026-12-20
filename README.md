@@ -61,7 +61,8 @@ From Natural Earth's 1:50m lakes layer: the largest lakes by area, plus well-kno
 ## How regions were decided
 
 - **Countries and territories:** the continent comes from the mledoze/countries dataset, which follows the UN's regional groupings, with the Americas split into North America (including Central America and the Caribbean) and South America. The US Minor Outlying Islands are placed in Oceania because almost all of them are in the Pacific.
-- **Seas and lakes:** each one is assigned to every continent whose coast or land is closest to at least a fifth of its outline. A sea can therefore belong to more than one region: the Mediterranean is in Europe and Africa, the Red Sea in Africa and Asia. Russia east of the Urals counts as Asia for this. The five oceans are only in **World**.
+- **Seas:** each one is assigned to every continent whose coast is closest to at least a fifth of its outline. A sea can therefore belong to more than one region: the Mediterranean is in Europe and Africa, the Red Sea in Africa and Asia. Russia east of the Urals (60°E) counts as Asia for this. The five oceans are only in **World**.
+- **Lakes:** the region of the country the lake lies in, with the same rule for Russia (so Lake Ladoga is in Europe and Lake Baikal in Asia).
 - **Arctic:** the countries with land inside the Arctic Circle (Russia, Canada, the United States, Norway, Sweden, Finland and Iceland), plus Greenland, Svalbard and Jan Mayen, and any sea or lake whose centre lies north of 64°N.
 - **Antarctic:** places the countries dataset assigns to the Antarctic (South Georgia, the French Southern and Antarctic Lands, Heard Island and McDonald Islands), plus any sea whose centre lies south of 55°S.
 - **World** includes everything in the selected category.
