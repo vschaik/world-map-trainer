@@ -24,7 +24,7 @@ set('US territory', 'ASM', 'GUM', 'MNP', 'PRI', 'VIR');
 set('US territory (uninhabited)', 'UMI');
 set('Overseas department of France', 'GUF', 'GLP', 'MTQ', 'REU', 'MYT');
 set('Australian external territory', 'NFK', 'HMD', 'CXR', 'CCK');
-set('Special municipalities of the Netherlands', 'BES');
+set('Special municipality of the Netherlands', 'BES');
 set('Self-governing, in free association with New Zealand', 'COK', 'NIU');
 set('Special administrative region of China', 'HKG', 'MAC');
 set('Autonomous region of Finland', 'ALA');
@@ -75,7 +75,7 @@ const fc = feature(topo, topo.objects.countries);
   }
 }
 
-// Split shapes that hold more than one place: Caribbean Netherlands out of the Netherlands,
+// Split shapes that hold more than one place: Bonaire, Sint Eustatius and Saba out of the Netherlands,
 // and Christmas Island / Cocos (Keeling) Islands out of "Indian Ocean Ter."
 {
   const polys = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
@@ -83,7 +83,16 @@ const fc = feature(topo, topo.objects.countries);
   const nl = fc.features.find(f => f.properties.n === 'Netherlands');
   const bes = part(nl, x => x < -50);
   nl.geometry = {type: 'MultiPolygon', coordinates: part(nl, x => x >= -50)};
-  fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: bes}, properties: props(by['535'])});
+  // the three islands share ISO code BQ but are separate special municipalities, so each is its own entry
+  const BES = [['Bonaire', 'Kralendijk', -68.3, 12.2], ['Sint Eustatius', 'Oranjestad', -63.0, 17.5], ['Saba', 'The Bottom', -63.2, 17.6]];
+  const closest = poly => {
+    const [x, y] = require('d3').geoCentroid({type: 'Polygon', coordinates: poly});
+    return BES.reduce((a, b) => Math.hypot(b[2] - x, b[3] - y) < Math.hypot(a[2] - x, a[3] - y) ? b : a);
+  };
+  for (const [n, c] of BES) {
+    fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: bes.filter(poly => closest(poly)[0] === n)},
+      properties: {...props(by['535']), n, c}});
+  }
   const iot = fc.features.find(f => f.properties.n === 'Indian Ocean Ter.');
   fc.features.splice(fc.features.indexOf(iot), 1);
   miss.splice(miss.indexOf('Indian Ocean Ter.'), 1);
@@ -138,7 +147,7 @@ for (const [n, x] of Object.entries(UK)) {
 // tr: dependent territory (hidden when the Territories switch is off); pa: the country it is part of
 const SOVEREIGNISH = ['Partially recognised state', 'Disputed territory', 'Constituent country of the United Kingdom'];
 const PART_OF = {'French Guiana': 'France', Guadeloupe: 'France', Martinique: 'France', 'Réunion': 'France', Mayotte: 'France',
-  Svalbard: 'Norway', 'Jan Mayen': 'Norway', 'Caribbean Netherlands': 'Netherlands'};
+  Svalbard: 'Norway', 'Jan Mayen': 'Norway', Bonaire: 'Netherlands', 'Sint Eustatius': 'Netherlands', Saba: 'Netherlands'};
 for (const f of fc.features) {
   const p = f.properties;
   if (p.st && !SOVEREIGNISH.includes(p.st)) p.tr = 1;
