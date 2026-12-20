@@ -42,8 +42,8 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
 .seg button{background:none;min-height:40px;padding:0 10px;font-weight:500;color:var(--dim);flex:1}
 .seg button[aria-pressed=true]{background:var(--acc);color:#1a0d08}
-.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 420px}
-.chips button{flex:none;min-height:36px;border-radius:999px;font-size:14px;padding:0 12px;background:var(--panel);color:var(--dim)}
+.chips{display:flex;gap:5px;flex-wrap:wrap;flex:1 1 420px}
+.chips button{flex:none;min-height:36px;border-radius:999px;font-size:13.5px;padding:0 10px;background:var(--panel);color:var(--dim)}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <header class="wrap">
@@ -58,8 +58,9 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
   </div>
   <div class="seg" id="cats" role="group" aria-label="What to learn">
     <button data-cat="c" aria-pressed="true">Countries</button>
-    <button data-cat="s" aria-pressed="false">Seas &amp; gulfs</button>
+    <button data-cat="s" aria-pressed="false">Seas</button>
     <button data-cat="l" aria-pressed="false">Lakes</button>
+    <button data-cat="m" aria-pressed="false">Mixed</button>
   </div>
   <div class="chips" id="regions" role="group" aria-label="Region"></div>
 </div>
@@ -148,8 +149,11 @@ const REG={
   'Asia':{rot:-90,box:[26,-11,146,55]},
   'North America':{rot:95,box:[-168,7,-53,72]},
   'South America':{rot:60,box:[-82,-56,-34,13]},
-  'Oceania':{rot:-165,box:[112,-48,188,2]}
+  'Oceania':{rot:-165,box:[112,-48,188,2]},
+  'Arctic':{pole:1},
+  'Antarctic':{pole:-1}
 };
+const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','Finland','Iceland'];
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -162,21 +166,23 @@ const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
 let feats=[],quiz=[],proj,path,T=d3.zoomIdentity,labels=[];
 const svg=d3.select('#map'),root=svg.append('g'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g');
 let seas=[],lakes=[];
-const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'}};
+const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'},m:{one:'place',q:'',all:'All',none:'places'}};
+const catOk=f=>S.cat==='m'||f.properties.k===S.cat;
 const regTxt=p=>p.k==='c'?(p.s||p.r):(p.R.length?p.R.join(' and '):'Open ocean');
 const bg=svg.insert('rect',':first-child').attr('fill','transparent');
 
 const SHORT={'North America':'N. America','South America':'S. America'};
 $('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-pressed="${r==='World'}">${SHORT[r]||r}</button>`).join('');
 
-const inReg=f=>{const p=f.properties;return p.q&&p.k===S.cat&&(S.region==='World'||p.R.includes(S.region))};
+const inReg=f=>{const p=f.properties;return p.q&&catOk(f)&&(S.region==='World'||p.R.includes(S.region))};
 
 function layout(){
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight,R=REG[S.region];
   svg.attr('viewBox',[0,0,w,h]);bg.attr('width',w).attr('height',h);
-  proj=d3.geoNaturalEarth1().rotate([R.rot,0]);
   let obj;
-  if(R.box){const[a,b,c,d]=R.box,pts=[];for(let x=a;x<=c;x+=2){pts.push([x,b],[x,d])}for(let y=b;y<=d;y+=2){pts.push([a,y],[c,y])}obj={type:'MultiPoint',coordinates:pts}}
+  if(R.pole){proj=d3.geoAzimuthalEqualArea().rotate([0,-90*R.pole]).clipAngle(42);obj={type:'MultiPoint',coordinates:d3.range(-180,180,5).map(x=>[x,R.pole*57])}}
+  else proj=d3.geoNaturalEarth1().rotate([R.rot,0]);
+  if(R.pole);else if(R.box){const[a,b,c,d]=R.box,pts=[];for(let x=a;x<=c;x+=2){pts.push([x,b],[x,d])}for(let y=b;y<=d;y+=2){pts.push([a,y],[c,y])}obj={type:'MultiPoint',coordinates:pts}}
   else obj={type:'FeatureCollection',features:feats};
   proj.fitExtent([[12,12],[w-12,h-12]],obj);
   path=d3.geoPath(proj);
@@ -207,7 +213,8 @@ function paint(){
 }
 function cls(f){
   const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
-  if(p.k!==S.cat)return p.k==='c'?'c land':base+' off';
+  if(!p.q)return 'c land';
+  if(!catOk(f))return p.k==='c'?'c land':base+' off';
   if(S.mark&&S.mark[n])return base+' on '+S.mark[n];
   if(S.mode==='name'&&S.t===f&&!S.done)return base+' on tgt';
   if(S.mode==='explore'&&S.picked===f)return base+' on sel';
@@ -261,10 +268,11 @@ function near(e,t){
 }
 
 function pick(f,e){
-  if(S.mode==='explore'){if(!f||!f.properties.q||f.properties.k!==S.cat)return;S.picked=f;labels=[];label(f);paint();card();return}
+  if(S.mode==='explore'){if(!f||!f.properties.q||!catOk(f))return;S.picked=f;labels=[];label(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
-  if(f&&(!f.properties.q||f.properties.k!==S.cat)&&!near(e,S.t))return;
-  const ok=f===S.t||near(e,S.t);
+  const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&d3.geoContains(S.t,ll)})();
+  if(f&&(!f.properties.q||!catOk(f))&&!near(e,S.t)&&!inside)return;
+  const ok=f===S.t||near(e,S.t)||inside;
   if(!ok&&!f)return;
   grade(ok,f);
 }
@@ -304,7 +312,7 @@ function card(ok,f){
   if(S.mode==='find'){
     c.innerHTML=`<div class="ask"><div class="k">Tap this ${p.k==='s'?esc(p.t.toLowerCase()):KIND[p.k].one} on the map</div>${p.f?`<span class="flag">${esc(p.f)}</span>`:''}<div class="big"${p.f?'':' style="grid-column:1/3"'}>${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
   } else {
-    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">${KIND[S.cat].q}</div><div class="acts">${btns}</div></div>
+    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">${KIND[t.properties.k].q}</div><div class="acts">${btns}</div></div>
     <div id="opts">${S.opts.map((o,i)=>{const on=o.properties.n;let k='';if(S.done){if(o===t)k='ok';else if(f===o)k='no'}return `<button data-i="${i}" class="${k}" ${S.done?'disabled':''}>${esc(on)}</button>`}).join('')}</div><div id="fb">${fb}</div>`;
   }
 }
@@ -357,7 +365,7 @@ function stats(){
   $('acc').textContent=r+w?Math.round(100*r/(r+w))+'%':'–';
   $('barsh').textContent=`How well you know the ${KIND[S.cat].none}`;
   $('bars').innerHTML=Object.keys(REG).map(g=>{
-    const pool=quiz.filter(f=>f.properties.k===S.cat&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
+    const pool=quiz.filter(f=>catOk(f)&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
     if(!pool.length)return '';
     return `<div class="row"><span>${g==='World'?'All':SHORT[g]||g}</span><div class="track"><i style="width:${100*L/pool.length}%"></i></div><span>${L}/${pool.length}</span></div>`}).join('');
   const tr=Object.entries(S.stats).filter(([n,s])=>s.w>0&&s.b<3).sort((a,b)=>(b[1].w-b[1].r)-(a[1].w-a[1].r)).slice(0,10);
@@ -366,7 +374,7 @@ function stats(){
 $('trouble').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const f=quiz.find(q=>q.properties.n===b.dataset.n);if(!f)return;
   if(S.region!=='World'&&!f.properties.R.includes(S.region))document.querySelector('#regions button[data-r="World"]').click();
-  if(f.properties.k!==S.cat)setCat(f.properties.k);
+  if(!catOk(f))setCat(f.properties.k);
   setMode('explore');S.picked=f;labels=[];label(f);paint();card();focus(f);$('stage').scrollIntoView({behavior:'smooth',block:'center'});
 });
 $('reset').onclick=e=>{
@@ -385,6 +393,9 @@ async function load(){
   seas=topojson.feature(wt,wt.objects.seas).features;lakes=topojson.feature(wt,wt.objects.lakes).features;
   for(const f of [...seas,...lakes]){f.properties.q=1;f.properties.R=f.properties.r}
   quiz=[...feats.filter(f=>f.properties.q),...seas,...lakes];
+  for(const f of quiz){const p=f.properties,g=f.g=d3.geoCentroid(f);
+    if(p.k==='c'?ARCTIC.includes(p.n):g[1]>=64)p.R=[...p.R,'Arctic'];
+    if(p.k!=='c'&&g[1]<=-55)p.R=[...p.R,'Antarctic'];}
   $('load').remove();layout();stats();next();
   new ResizeObserver(()=>{const k=labels.slice();layout();labels=k;place();if(S.mode==='name'&&!S.done){ring(S.t);focus(S.t,0)}}).observe($('stage'));
 }

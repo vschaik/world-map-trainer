@@ -2,7 +2,7 @@
 
 A small offline-capable web app for learning to recognise places on a world map:
 201 countries (all 193 UN members plus 8 others), 98 oceans, seas, gulfs and bays, and 90 lakes.
-Each category can be practised for the whole world or one continent at a time.
+Each category, or all of them mixed, can be practised for the whole world, one continent, or the Arctic or Antarctic.
 
 - **Find it**: tap the named place.
 - **Name it**: pick the highlighted place from four nearby choices.
