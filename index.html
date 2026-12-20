@@ -160,7 +160,9 @@ const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const S={mode:'find',cat:'c',region:'World',terr:false,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
-try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1'}catch(e){}
+try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1';
+  const u=JSON.parse(localStorage.getItem('mapquiz.view')||'{}');if(['find','name','explore'].includes(u.mode))S.mode=u.mode;if(['c','s','l','m'].includes(u.cat))S.cat=u.cat;if(typeof u.region==='string')S.region=u.region}catch(e){}
+const saveView=()=>{try{localStorage.setItem('mapquiz.view',JSON.stringify({mode:S.mode,cat:S.cat,region:S.region}))}catch(e){}};
 const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
 try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
@@ -175,7 +177,10 @@ const regTxt=p=>p.k==='c'?(p.s||p.r):(p.R.length?p.R.join(' and '):'Open ocean')
 const bg=svg.insert('rect',':first-child').attr('fill','transparent');
 
 const SHORT={'North America':'N. America','South America':'S. America'};
-$('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-pressed="${r==='World'}">${SHORT[r]||r}</button>`).join('');
+if(!REG[S.region])S.region='World';
+$('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-pressed="${r===S.region}">${SHORT[r]||r}</button>`).join('');
+document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===S.mode));
+document.querySelectorAll('#cats button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===S.cat));
 
 const isQ=f=>{const p=f.properties;return !!p.q&&(S.terr||!p.tr)};
 const fam=t=>[t,...feats.filter(f=>f.properties.pa===t.properties.n)];
@@ -356,17 +361,17 @@ $('cats').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;setCat(b.dataset.cat);
 });
 function setCat(c){
-  S.cat=c;document.querySelectorAll('#cats button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===c));
+  S.cat=c;saveView();document.querySelectorAll('#cats button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===c));
   S.recent=[];S.picked=null;clearTimeout(S.timer);stats();
   if(S.mode==='explore'){S.done=true;S.mark=null;labels=[];place();ring(null);paint();card()}else next();
 }
 function setMode(m){
-  S.mode=m;document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
+  S.mode=m;saveView();document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));
   S.picked=null;clearTimeout(S.timer);
   if(m==='explore'){S.done=true;S.mark=null;labels=[];place();ring(null);paint();card()}else next();
 }
 $('regions').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;S.region=b.dataset.r;
+  const b=e.target.closest('button');if(!b)return;S.region=b.dataset.r;saveView();
   document.querySelectorAll('#regions button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   S.recent=[];layout();stats();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
 });
@@ -415,7 +420,7 @@ async function load(){
   for(const f of quiz){const p=f.properties,g=f.g=d3.geoCentroid(f);
     if(p.k==='c'?ARCTIC.includes(p.n):g[1]>=64)p.R=[...p.R,'Arctic'];
     if(p.k!=='c'&&g[1]<=-55)p.R=[...p.R,'Antarctic'];}
-  $('load').remove();layout();stats();next();
+  $('load').remove();layout();stats();if(S.mode==='explore'){S.done=true;paint();card()}else next();
   new ResizeObserver(()=>{const k=labels.slice();layout();labels=k;place();if(S.mode==='name'&&!S.done){ring(S.t);focus(S.t,0)}}).observe($('stage'));
 }
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
