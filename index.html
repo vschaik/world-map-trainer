@@ -146,8 +146,8 @@ button.pill[aria-pressed=false] b{color:var(--dim)}
 {
 const REG={
   'World':{rot:-11},
-  'Africa':{rot:-17,box:[-19,-36,52,38]},
-  'Europe':{rot:-15,box:[-25,34,42,71]},
+  'Africa':{rot:-17,box:[-19,-38,52,38]},
+  'Europe':{rot:-15,box:[-32,34,42,71]},
   'Asia':{rot:-90,box:[26,-11,146,55]},
   'North America':{rot:95,box:[-168,7,-53,72]},
   'South America':{rot:60,box:[-82,-56,-34,13]},
@@ -268,8 +268,8 @@ function options(t){
 function near(e,t){
   if(!e)return false;
   const[x,y]=d3.pointer(e,root.node());
-  if(t.a*T.k*T.k>=900)return false;
-  return t.pb.some(([[x0,y0],[x1,y1]])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k<14);
+  // small places (and small parts of a country, such as the Canary Islands for Spain) accept taps just beside them
+  return fam(t).some(g=>g.a*T.k*T.k<900&&g.pb.some(([[x0,y0],[x1,y1]])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k<14));
 }
 
 function pick(f,e){

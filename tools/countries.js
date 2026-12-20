@@ -100,7 +100,14 @@ const fc = feature(topo, topo.objects.countries);
   fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: part(iot, x => x <= 100)}, properties: props(by['166'])});
 }
 
-// Overseas parts drawn inside France and Norway get their own entries
+// Saint Helena, Ascension and Tristan da Cunha: the 1:50m shape lacks Tristan, so use the 1:10m one
+{
+  const t10 = require('world-atlas/countries-10m.json');
+  const f10 = feature(t10, t10.objects.countries).features.find(f => f.id === '654');
+  fc.features.find(f => f.properties.n === by['654'].name.common).geometry = f10.geometry;
+}
+
+// Overseas parts and distinct island groups drawn inside a larger shape get their own entries
 {
   const polys = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   const ctr = p => require('d3').geoCentroid({type: 'Polygon', coordinates: p});
@@ -119,7 +126,25 @@ const fc = feature(topo, topo.objects.countries);
   const sj = by['744'];
   take('Norway', ([x, y]) => y > 74, {n: 'Svalbard', r: 'Europe', s: 'Northern Europe', c: 'Longyearbyen', f: '\u{1F1F3}\u{1F1F4}', q: 1, st: 'Part of Norway (Svalbard Treaty)'});
   take('Norway', near(-8.4, 71.0), {n: 'Jan Mayen', r: 'Europe', s: 'Northern Europe', c: '', f: '\u{1F1F3}\u{1F1F4}', q: 1, st: 'Part of Norway'});
+
+  // Canary Islands, Madeira and the Azores: autonomous regions without their own ISO code
+  take('Spain', ([x, y]) => y < 31, {n: 'Canary Islands', r: 'Africa', s: 'Northern Africa', c: 'Santa Cruz de Tenerife and Las Palmas',
+    f: '\u{1F1EE}\u{1F1E8}', q: 1, st: 'Autonomous community of Spain'});
+  take('Portugal', near(-17.0, 32.8), {n: 'Madeira', r: 'Africa', s: 'Northern Africa', c: 'Funchal',
+    f: '\u{1F1F5}\u{1F1F9}', q: 1, st: 'Autonomous region of Portugal'});
+  take('Portugal', ([x, y]) => x < -20, {n: 'Azores', r: 'Europe', s: 'Southern Europe', c: 'Ponta Delgada',
+    f: '\u{1F1F5}\u{1F1F9}', q: 1, st: 'Autonomous region of Portugal'});
+
+  // Saint Helena, Ascension and Tristan da Cunha: three islands up to 2,400 km apart, each with its own administration
+  const sh = by['654'].name.common, shp = props(by['654']);
+  take(sh, near(-14.4, -7.9), {...shp, n: 'Ascension Island', c: 'Georgetown', f: '\u{1F1E6}\u{1F1E8}'});
+  take(sh, ([x, y]) => y < -30, {...shp, n: 'Tristan da Cunha', c: 'Edinburgh of the Seven Seas', f: '\u{1F1F9}\u{1F1E6}'});
+  const rest = fc.features.find(f => f.properties.n === sh);
+  rest.properties = {...shp, n: 'Saint Helena', c: 'Jamestown'};
 }
+
+// South Georgia: use the territory's full name, as its shape includes the South Sandwich Islands
+fc.features.find(f => f.properties.n === by['239'].name.common).properties.n = 'South Georgia and the South Sandwich Islands';
 
 // Tuvalu, Gibraltar and the US Minor Outlying Islands are only in the 10m data
 const t10 = require('world-atlas/countries-10m.json');
@@ -146,7 +171,7 @@ for (const [n, x] of Object.entries(UK)) {
 
 // tr: dependent territory (hidden when the Territories switch is off); pa: the country it is part of
 const SOVEREIGNISH = ['Partially recognised state', 'Disputed territory', 'Constituent country of the United Kingdom'];
-const PART_OF = {'French Guiana': 'France', Guadeloupe: 'France', Martinique: 'France', 'Réunion': 'France', Mayotte: 'France',
+const PART_OF = {'Canary Islands': 'Spain', Madeira: 'Portugal', Azores: 'Portugal', 'French Guiana': 'France', Guadeloupe: 'France', Martinique: 'France', 'Réunion': 'France', Mayotte: 'France',
   Svalbard: 'Norway', 'Jan Mayen': 'Norway', Bonaire: 'Netherlands', 'Sint Eustatius': 'Netherlands', Saba: 'Netherlands'};
 for (const f of fc.features) {
   const p = f.properties;

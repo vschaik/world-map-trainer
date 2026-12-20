@@ -6,7 +6,7 @@ A small offline-capable web app for learning to recognise places on a world map.
 
 Choose what to learn:
 
-- **Countries**: 202 countries, or 254 with the **Territories** switch turned on (it is off by default)
+- **Countries**: 202 countries, or 259 with the **Territories** switch turned on (it is off by default)
 - **Seas**: 98 oceans, seas, gulfs and bays
 - **Lakes**: 91 lakes
 - **Mixed**: all of the above together
@@ -22,7 +22,7 @@ Progress is stored in each person's own browser (localStorage) and never leaves 
 
 ## How the list of places was decided
 
-### Countries and territories (254)
+### Countries and territories (259)
 
 The starting point is every place that has its own ISO 3166-1 country code (the international standard behind codes like GB, FR or AW) **and** its own shape on the Natural Earth world map. Antarctica is drawn on the map but not asked, because it isn't a country.
 
@@ -35,18 +35,19 @@ That gives:
 | Partially recognised states | 3 | Taiwan, Kosovo, Palestine |
 | Disputed territory | 1 | Western Sahara |
 | Constituent countries of the UK | 4 | England, Scotland, Wales, Northern Ireland |
-| Dependent territories and other non-sovereign places | 52 | Gibraltar, Jersey, Aruba, Puerto Rico, Hong Kong, Réunion, Svalbard |
+| Dependent territories and other non-sovereign places | 57 | Gibraltar, Jersey, Aruba, Puerto Rico, Hong Kong, Réunion, Svalbard, Canary Islands |
 
 Adjustments to that rule:
 
-- **Added without an ISO code:** England, Scotland, Wales and Northern Ireland, from Natural Earth's map units layer. The United Kingdom is still asked as a whole as well: when asked for the UK, a tap anywhere in it counts, and when asked to name the UK all four parts light up.
-- **Split out of a larger shape:** Bonaire, Sint Eustatius and Saba (from the Netherlands, asked separately although they share one ISO code); French Guiana, Guadeloupe, Martinique, Réunion and Mayotte (from France); Svalbard and Jan Mayen (from Norway, asked separately although they share one ISO code); Christmas Island and the Cocos (Keeling) Islands (stored together in Natural Earth).
+- **Added without an ISO code:** England, Scotland, Wales and Northern Ireland, from Natural Earth's map units layer; and the Canary Islands (out of Spain's shape) and Madeira and the Azores (out of Portugal's), Spain's and Portugal's autonomous island regions. The United Kingdom is still asked as a whole as well: when asked for the UK, a tap anywhere in it counts, and when asked to name the UK all four parts light up.
+- **Split out of a larger shape:** Bonaire, Sint Eustatius and Saba (from the Netherlands, asked separately although they share one ISO code); Saint Helena, Ascension Island and Tristan da Cunha (one British Overseas Territory and one ISO code, but three islands up to 2,400 km apart, each with its own administration; the shape comes from the 1:10m map, as the 1:50m one lacks Tristan da Cunha); French Guiana, Guadeloupe, Martinique, Réunion and Mayotte (from France); Svalbard and Jan Mayen (from Norway, asked separately although they share one ISO code); Christmas Island and the Cocos (Keeling) Islands (stored together in Natural Earth).
 - **Taken from the more detailed 1:10m map** because the 1:50m map has no shape for them: Tuvalu, Gibraltar and the US Minor Outlying Islands.
 - **Merged:** Ashmore and Cartier Islands are part of Australia's shape.
+- **Renamed:** South Georgia is listed under its full name, South Georgia and the South Sandwich Islands, because its shape includes both.
 - **Merged into the internationally recognised country:** Somaliland is part of Somalia's shape and Northern Cyprus part of Cyprus's (Natural Earth draws them separately, but neither has an ISO code).
 - **Not asked:** Tokelau and Bouvet Island (no shape in Natural Earth), and the Siachen Glacier (a small disputed area between India and Pakistan, drawn on the map but without an ISO code).
 
-The **Territories** switch in the header turns the 52 dependent territories on or off (it is off by default). With it off, 202 are asked: the UN members, Vatican City, the partially recognised states, Western Sahara and the four UK nations. Overseas parts of a country (French Guiana and the other French overseas departments, Svalbard and Jan Mayen, Bonaire, Sint Eustatius and Saba) then simply count as part of France, Norway or the Netherlands.
+The **Territories** switch in the header turns the 57 dependent territories on or off (it is off by default). With it off, 202 are asked: the UN members, Vatican City, the partially recognised states, Western Sahara and the four UK nations. Overseas parts of a country (French Guiana and the other French overseas departments, Svalbard and Jan Mayen, Bonaire, Sint Eustatius and Saba, the Canary Islands, Madeira and the Azores) then simply count as part of France, Norway, the Netherlands, Spain or Portugal.
 
 Every place that isn't a fully recognised independent state shows its status in Explore, for example "Crown Dependency", "British Overseas Territory" or "Special administrative region of China". The quiz calls these "this place" rather than "this country".
 
@@ -60,7 +61,7 @@ From Natural Earth's 1:50m lakes layer: the largest lakes by area, plus well-kno
 
 ## How regions were decided
 
-- **Countries and territories:** the continent comes from the mledoze/countries dataset, which follows the UN's regional groupings, with the Americas split into North America (including Central America and the Caribbean) and South America. The US Minor Outlying Islands are placed in Oceania because almost all of them are in the Pacific.
+- **Countries and territories:** the continent comes from the mledoze/countries dataset, which follows the UN's regional groupings, with the Americas split into North America (including Central America and the Caribbean) and South America. The US Minor Outlying Islands are placed in Oceania because almost all of them are in the Pacific. Places split out of a European country go in the region where they lie: French Guiana in South America, Réunion, the Canary Islands and Madeira in Africa, the Azores in Europe.
 - **Seas:** each one is assigned to every continent whose coast is closest to at least a fifth of its outline. A sea can therefore belong to more than one region: the Mediterranean is in Europe and Africa, the Red Sea in Africa and Asia. Russia east of the Urals (60°E) counts as Asia for this. The five oceans are only in **World**.
 - **Lakes:** the region of the country the lake lies in, with the same rule for Russia (so Lake Ladoga is in Europe and Lake Baikal in Asia).
 - **Arctic:** the countries with land inside the Arctic Circle (Russia, Canada, the United States, Norway, Sweden, Finland and Iceland), plus Greenland, Svalbard and Jan Mayen, and any sea or lake whose centre lies north of 64°N.
