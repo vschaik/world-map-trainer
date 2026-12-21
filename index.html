@@ -36,10 +36,10 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px}
 header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-space:nowrap}
 .pills{display:flex;gap:6px}
-.pill{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--dim);white-space:nowrap}
-button.pill{min-height:30px;font:inherit;font-size:13px;color:var(--dim)}
+.pill{background:var(--panel);border-radius:999px;padding:4px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
+button.pill{min-height:30px;font:inherit;font-size:12.5px;color:var(--dim)}
 button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
-.pills{flex-wrap:wrap}
+.pills{flex-wrap:wrap;gap:5px}
 .pill b{color:var(--ink);font-weight:600}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:10px}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
@@ -51,7 +51,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 </style>
 <header class="wrap">
   <h1>World map trainer</h1>
-  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button></div>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button><button class="pill" id="globe" aria-pressed="false" title="Show the world as a globe you can spin">Globe</button></div>
 </header>
 <div class="wrap bar">
   <div class="seg" id="modes" role="group" aria-label="Mode">
@@ -70,6 +70,9 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 
 <style>
 #stage{position:relative;height:clamp(260px,min(calc(100svh - 430px),70vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
+#stage.globe{background:#061523;height:clamp(300px,min(calc(100svh - 400px),96vw),680px)}
+#map path.sphere{fill:var(--sea);stroke:#ffffff26;stroke-width:1px;pointer-events:none}
+#spin{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 #map{width:100%;height:100%;display:block}
 #map path{fill:var(--land);stroke:var(--edge);stroke-width:.6px;vector-effect:non-scaling-stroke;transition:fill .25s}
 #map path.c.off{fill:var(--off);stroke:#ffffff22}
@@ -100,6 +103,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 </style>
 <div class="wrap" style="padding:0"><div id="stage">
   <svg id="map" aria-label="World map"></svg>
+  <canvas id="spin" aria-hidden="true"></canvas>
   <div id="labels"></div>
   <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view">⤢</button></div>
   <div id="load">Loading map…</div>
@@ -162,8 +166,8 @@ const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','F
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={mode:'find',cat:'c',region:'World',terr:false,cap:false,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
-try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1';S.cap=localStorage.getItem('mapquiz.cap')==='1';
+const S={mode:'find',cat:'c',region:'World',terr:false,cap:false,globe:false,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
+try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1';S.cap=localStorage.getItem('mapquiz.cap')==='1';S.globe=localStorage.getItem('mapquiz.globe')==='1';
   const u=JSON.parse(localStorage.getItem('mapquiz.view')||'{}');if(['find','name','explore'].includes(u.mode))S.mode=u.mode;if(['c','s','l','m'].includes(u.cat))S.cat=u.cat;if(typeof u.region==='string')S.region=u.region}catch(e){}
 const saveView=()=>{try{localStorage.setItem('mapquiz.view',JSON.stringify({mode:S.mode,cat:S.cat,region:S.region}))}catch(e){}};
 const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
@@ -171,7 +175,11 @@ try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
 
 let feats=[],quiz=[],proj,path,T=d3.zoomIdentity,labels=[];
-const svg=d3.select('#map'),root=svg.append('g'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g'),gk=root.append('g');
+// Globe: where each region sits (centre lon/lat) and how far to zoom in on it
+const GV={'World':{c:[10,20],k:1},'Africa':{c:[18,2],k:1.6},'Europe':{c:[14,52],k:2.7},'Asia':{c:[88,32],k:1.5},'North America':{c:[-98,40],k:1.5},'South America':{c:[-62,-18],k:1.8},'Oceania':{c:[150,-18],k:1.6},'Arctic':{c:[0,90],k:1.4},'Antarctic':{c:[0,-90],k:1.6}};
+const G={rot:[-10,-20],lite:null,spinning:false,anim:null,auto:false};
+let lastZ=null;
+const svg=d3.select('#map'),root=svg.append('g'),gsph=root.append('path').attr('class','sphere'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g'),gk=root.append('g');
 let seas=[],lakes=[];
 const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'},m:{one:'place',q:'',all:'All',none:'places'}};
 const catOk=f=>S.cat==='m'||f.properties.k===S.cat;
@@ -195,35 +203,84 @@ const inReg=f=>{const p=f.properties;return isQ(f)&&catOk(f)&&(S.region==='World
 function layout(){
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight,R=REG[S.region];
   svg.attr('viewBox',[0,0,w,h]);bg.attr('width',w).attr('height',h);
+  $('stage').classList.toggle('globe',S.globe);
   let obj;
-  if(R.pole){proj=d3.geoAzimuthalEqualArea().rotate([0,-90*R.pole]).clipAngle(42);obj={type:'MultiPoint',coordinates:d3.range(-180,180,5).map(x=>[x,R.pole*57])}}
+  if(S.globe)proj=d3.geoOrthographic().clipAngle(90).rotate(G.rot).translate([w/2,h/2]).scale(Math.min(w,h)/2-8);
+  else if(R.pole){proj=d3.geoAzimuthalEqualArea().rotate([0,-90*R.pole]).clipAngle(42);obj={type:'MultiPoint',coordinates:d3.range(-180,180,5).map(x=>[x,R.pole*57])}}
   else proj=d3.geoNaturalEarth1().rotate([R.rot,0]);
-  if(R.pole);else if(R.box){const[a,b,c,d]=R.box,pts=[];for(let x=a;x<=c;x+=2){pts.push([x,b],[x,d])}for(let y=b;y<=d;y+=2){pts.push([a,y],[c,y])}obj={type:'MultiPoint',coordinates:pts}}
+  if(S.globe||R.pole);else if(R.box){const[a,b,c,d]=R.box,pts=[];for(let x=a;x<=c;x+=2){pts.push([x,b],[x,d])}for(let y=b;y<=d;y+=2){pts.push([a,y],[c,y])}obj={type:'MultiPoint',coordinates:pts}}
   else obj={type:'FeatureCollection',features:feats};
-  proj.fitExtent([[12,12],[w-12,h-12]],obj);
+  if(!S.globe)proj.fitExtent([[12,12],[w-12,h-12]],obj);
   path=d3.geoPath(proj);
+  project();
+  zoom.translateExtent([[-w*.2,-h*.2],[w*1.2,h*1.2]]);
+  if(S.globe)svg.call(zoom.transform,centred(T.k));else svg.call(zoom.transform,d3.zoomIdentity);
+  paint();
+}
+
+// work out every shape's on-screen geometry for the current projection (called again after the globe turns)
+function project(){
+  const R=REG[S.region],ctr=S.globe?[-G.rot[0],-G.rot[1]]:null;
+  gsph.attr('d',S.globe?path({type:'Sphere'}):null);
   for(const f of [...feats,...seas,...lakes]){
     let best=null,ba=-1;
     const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
     for(const p of polys){const a=path.area(p);if(a>ba){ba=a;best=p}}
+    if(!f.best){let gb=null,ga=-1;for(const p of polys){const a=d3.geoArea(p);if(a>ga){ga=a;gb=p}}f.best=gb;f.gc=d3.geoCentroid(gb)}
     f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);f.pb=polys.map(p=>path.bounds(p));
-    const cp=f.properties.cp;f.cpp=cp&&!(R.pole&&Math.abs(cp[1])<50)?proj(cp):null;
+    const cp=f.properties.cp;f.cpp=!cp?null:S.globe?(d3.geoDistance(cp,ctr)<Math.PI/2-.02?proj(cp):null):(R.pole&&Math.abs(cp[1])<50?null:proj(cp));
   }
   gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gl.selectAll('path').data(lakes).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
-  gm.selectAll('circle').data(quiz.filter(f=>f.a<60)).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
-  zoom.translateExtent([[-w*.2,-h*.2],[w*1.2,h*1.2]]);
-  svg.call(zoom.transform,d3.zoomIdentity);
-  paint();
+  gm.selectAll('circle').data(quiz.filter(f=>f.a<60&&isFinite(f.c[0]))).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
 }
 
-const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{T=e.transform;root.attr('transform',T);sizeMarks();place()});
+const centred=k=>{const el=$('stage'),w=el.clientWidth/2,h=el.clientHeight/2;return d3.zoomIdentity.translate(w,h).scale(k).translate(-w,-h)};
+const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{
+  if(!S.globe){T=e.transform;root.attr('transform',T);sizeMarks();place();return}
+  const t=e.transform,src=e.sourceEvent;
+  if(src&&lastZ&&Math.abs(t.k-lastZ.k)<1e-9&&/move/.test(src.type)){
+    const s=180/Math.PI/(proj.scale()*t.k);
+    G.rot=[G.rot[0]+(t.x-lastZ.x)*s,Math.max(-90,Math.min(90,G.rot[1]-(t.y-lastZ.y)*s))];G.auto=false;spin();
+  }
+  lastZ=t;T=centred(t.k);root.attr('transform',T);sizeMarks();if(G.spinning)drawSpin();else place();
+}).on('end',()=>{if(S.globe&&G.spinning&&!G.anim)settle()});
 svg.call(zoom).on('dblclick.zoom',null);
 bg.on('click',e=>pick(null,e));
+// the theme's colours as the browser resolves them (a canvas can't read light-dark() values directly)
+function colours(){const e=document.createElement('i');e.style.display='none';document.body.append(e);const v=n=>{e.style.color=`var(${n})`;return getComputedStyle(e).color};const c={sea:v('--sea'),land:v('--land'),edge:v('--edge')};e.remove();return c}
+function drawSpin(){
+  const cv=$('spin'),el=$('stage'),w=el.clientWidth,h=el.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const p=d3.geoOrthographic().clipAngle(90).rotate(G.rot).translate([w/2,h/2]).scale(proj.scale()*T.k),gp=d3.geoPath(p,ctx),c=colours();
+  ctx.beginPath();gp({type:'Sphere'});ctx.fillStyle=c.sea;ctx.fill();
+  if(G.lite){ctx.beginPath();gp(G.lite.land);ctx.fillStyle=c.land;ctx.fill();ctx.beginPath();gp(G.lite.borders);ctx.strokeStyle=c.edge;ctx.lineWidth=.6;ctx.stroke()}
+}
+function spin(){
+  proj.rotate(G.rot);
+  if(!G.spinning){G.spinning=true;$('spin').style.display='block';root.style('visibility','hidden');$('labels').style.visibility='hidden'}
+  drawSpin();
+}
+function settle(){
+  G.spinning=false;proj.rotate(G.rot);project();paint();
+  ring(S.mode==='name'&&!S.done?S.t:null);capMark(gk.selectAll('path').data()[0]||null);
+  root.style('visibility',null);$('labels').style.visibility=null;$('spin').style.display='none';place();
+}
+// turn the globe to a point and zoom level (or jump there, for people who ask for less motion)
+function turnTo(c,k,ms=700){
+  if(G.anim)G.anim.stop();
+  const r0=G.rot.slice(),r1=[-c[0],-c[1]],k0=T.k,lerp=d3.interpolate(r0,r1);
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(still||ms===0){G.rot=r1;svg.call(zoom.transform,centred(k));proj.rotate(G.rot);if(G.spinning)settle();else{project();paint();place()}return}
+  G.anim=d3.timer(el=>{const t=Math.min(1,el/ms),e=d3.easeCubicInOut(t);G.rot=lerp(e);svg.call(zoom.transform,centred(k0+(k-k0)*e));spin();
+    if(t>=1){G.anim.stop();G.anim=null;settle()}});
+}
+const regionView=()=>{const v=GV[S.region]||GV.World;turnTo(v.c,v.k)};
 function capMark(f){gk.selectAll('path').data(f&&f.cpp?[f]:[]).join('path').attr('class','star').attr('d',d3.symbol(d3.symbolStar,90)());sizeMarks()}
 function showCap(f){if(!f||!f.cpp)return;capMark(f);label(f,'cap',f.properties.c,f.cpp)}
-function sizeMarks(){gk.selectAll('path').attr('transform',f=>`translate(${f.cpp[0]},${f.cpp[1]}) scale(${1/T.k})`);const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
+function sizeMarks(){gk.selectAll('path').attr('transform',f=>f.cpp?`translate(${f.cpp[0]},${f.cpp[1]}) scale(${1/T.k})`:null).style('display',f=>f.cpp?null:'none');const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
 
 function paint(){
   for(const g of [gs,gc,gl])g.selectAll('path').attr('class',f=>cls(f));
@@ -241,13 +298,14 @@ function cls(f){
   return inReg(f)?base+' on':base+' off';
 }
 
-function label(f,c,text,pt){labels.push({pt:pt||f.c,t:text||f.properties.n,c});place()}
+function label(f,c,text,pt){labels.push({f,cap:!!pt,t:text||f.properties.n,c});place()}
 function place(){
-  $('labels').innerHTML=labels.map(l=>{const[x,y]=T.apply(l.pt);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(l.t)}</div>`}).join('');
+  $('labels').innerHTML=labels.map(l=>{const pt=l.cap?l.f.cpp:l.f.c;if(!pt||!isFinite(pt[0]))return '';const[x,y]=T.apply(pt);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(l.t)}</div>`}).join('');
 }
-function ring(f){gr.selectAll('circle').data(f&&f.a<400?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
+function ring(f){gr.selectAll('circle').data(f&&f.a<400&&isFinite(f.c[0])?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
 
 function focus(f,ms=650){
+  if(S.globe){const b=d3.geoBounds(f.best||f),span=Math.max(.5,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));G.auto=true;turnTo(f.gc||f.g,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
   const[[x0,y0],[x1,y1]]=f.bb;
   const bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);
@@ -264,8 +322,9 @@ function next(){
   const ws=cand.map(f=>{const s=S.stats[skey(f)];return s?W8[s.b]:3});
   let r=Math.random()*d3.sum(ws),i=0;while(r>ws[i]&&i<ws.length-1){r-=ws[i];i++}
   S.t=cand[i];S.recent=[S.t.properties.n,...S.recent].slice(0,Math.min(6,pool.length-1));
-  if(T.k>1.01)svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
-  if(S.mode==='name'){S.opts=options(S.t);setTimeout(()=>focus(S.t),T.k>1.01?520:0)}
+  if(S.globe){if(S.mode==='name'){S.opts=options(S.t);focus(S.t)}else if(G.auto){G.auto=false;regionView()}}
+  else{if(T.k>1.01)svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
+  if(S.mode==='name'){S.opts=options(S.t);setTimeout(()=>focus(S.t),T.k>1.01?520:0)}}
   paint();card();
   if(S.mode==='name')ring(S.t);
 }
@@ -389,7 +448,7 @@ function setMode(m){
 $('regions').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;S.region=b.dataset.r;saveView();
   document.querySelectorAll('#regions button').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  S.recent=[];layout();stats();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
+  S.recent=[];if(S.globe)regionView();else layout();stats();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
 });
 function terrUI(){$('terr').setAttribute('aria-pressed',S.terr)}
 terrUI();
@@ -401,7 +460,13 @@ $('capt').onclick=()=>{S.cap=!S.cap;try{localStorage.setItem('mapquiz.cap',S.cap
   S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();capMark(null);paint();card()}else next()};
 $('zin').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1.8);
 $('zout').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1/1.8);
-$('zreset').onclick=()=>svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity);
+$('zreset').onclick=()=>{if(S.globe)regionView();else svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity)};
+function globeUI(){$('globe').setAttribute('aria-pressed',S.globe)}
+globeUI();
+async function loadLite(){if(G.lite)return;try{const t=await (await fetch('lite.json')).json();G.lite={land:topojson.feature(t,t.objects.countries),borders:topojson.mesh(t,t.objects.countries,(a,b)=>a!==b)}}catch(e){}}
+$('globe').onclick=async()=>{S.globe=!S.globe;try{localStorage.setItem('mapquiz.globe',S.globe?'1':'0')}catch(e){}globeUI();
+  if(S.globe){await loadLite();const v=GV[S.region]||GV.World;G.rot=[-v.c[0],-v.c[1]];T=centred(v.k)}else T=d3.zoomIdentity;
+  layout();if(S.mode==='explore'){labels=[];place();card()}else next()};
 
 function stats(){
   $('streak').textContent=S.streak;$('best').textContent=S.best;
@@ -431,7 +496,8 @@ async function load(){
   const get=async u=>{const res=await fetch(u);if(!res.ok)throw 0;const rd=res.body.getReader(),parts=[];
     for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('load').textContent=`Loading map… ${Math.round(n/1024)} KB`}
     return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()))};
-  const[topo,wt]=await Promise.all([get('countries.json'),get('water.json')]);
+  const[topo,wt]=await Promise.all([get('countries.json'),get('water.json'),S.globe?loadLite():null]);
+  if(S.globe){const v=GV[S.region]||GV.World;G.rot=[-v.c[0],-v.c[1]];T=centred(v.k)}
   feats=topojson.feature(topo,topo.objects.countries).features;
   for(const f of feats){f.properties.k='c';f.properties.R=[f.properties.r]}
   seas=topojson.feature(wt,wt.objects.seas).features;lakes=topojson.feature(wt,wt.objects.lakes).features;

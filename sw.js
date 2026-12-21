@@ -1,7 +1,7 @@
 // Network first, offline copy as fallback: when online, a launch always gets the latest files.
 // Change VERSION with every release: the page reloads itself when a new version takes over.
-const VERSION = 'map-trainer-v18';
-const FILES = ['./', 'index.html', 'countries.json', 'water.json', 'manifest.webmanifest',
+const VERSION = 'map-trainer-v19';
+const FILES = ['./', 'index.html', 'countries.json', 'water.json', 'lite.json', 'manifest.webmanifest',
   'lib/d3.min.js', 'lib/topojson-client.min.js',
   'fonts/outfit-latin-500-normal.woff2', 'fonts/outfit-latin-700-normal.woff2',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',

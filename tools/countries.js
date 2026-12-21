@@ -241,6 +241,7 @@ for (const f of fc.features) {
   if (PART_OF[p.n]) p.pa = PART_OF[p.n];
 }
 
+const fcLite = JSON.parse(JSON.stringify(fc));  // topology() rewrites its input, so keep a copy for the light outline
 const nt = topology({countries: fc}, 1e6);
 const p = presimplify(nt);
 // keep every point of small islands, so tiny places keep their outline instead of collapsing to a dot
@@ -250,6 +251,16 @@ for (const arc of p.arcs) {
 }
 const out = quantize(simplify(p, quantile(p, 0.5)), 1e5);
 fs.writeFileSync(path.join(__dirname, '..', 'countries.json'), JSON.stringify(out));
+
+// A light outline of the same countries, drawn while the globe is being spun (redrawing every detail each frame is too slow)
+{
+  const {filter, filterWeight} = require('topojson-simplify');
+  const pl = presimplify(topology({countries: fcLite}, 1e5));
+  const minW = quantile(pl, 0.08);  // keep about 8% of points
+  const lite = quantize(filter(simplify(pl, minW), filterWeight(pl, minW * 40)), 1e4);
+  for (const g of lite.objects.countries.geometries) g.properties = {};
+  fs.writeFileSync(path.join(__dirname, '..', 'lite.json'), JSON.stringify(lite));
+}
 
 const q = fc.features.filter(f => f.properties.q);
 console.log('quiz', q.length, 'of which with status', q.filter(f => f.properties.st).length, '| not quizzed:', miss.join(', '));
