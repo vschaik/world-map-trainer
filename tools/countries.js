@@ -35,6 +35,7 @@ const region = c => c.region === 'Americas' ? (c.subregion === 'South America' ?
 // gaps in the countries dataset
 const FIX = {MAC: {c: 'Macau'}, BES: {f: '\u{1F1F3}\u{1F1F1}'}};
 const props = c => ({n: c.name.common, r: region(c), s: c.subregion || region(c), c: (c.capital || [])[0] || '', f: c.flag || '', q: 1,
+  ...((c.capital || []).length > 1 ? {cs: c.capital} : {}),
   ...(FIX[c.cca3] || {}),
   ...(ST[c.cca3] ? {st: ST[c.cca3]} : {})});
 
@@ -75,6 +76,20 @@ const fc = feature(topo, topo.objects.countries);
   }
 }
 
+// Western Sahara: Natural Earth's 1:50m shapes give Morocco everything west of the Moroccan-built wall (the de facto line
+// of control). Redraw it on the internationally recognised border, the 27°40'N parallel: everything of Morocco's shape
+// south of that line becomes part of Western Sahara, as on UN maps and in most atlases.
+{
+  const pc = require('polygon-clipping');
+  const rw = mp => mp.map(poly => poly.map(ring => ring.slice().reverse()));  // d3 and polygon-clipping wind rings oppositely
+  const mp = f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const ma = fc.features.find(f => f.properties.n === 'Morocco'), ws = fc.features.find(f => f.properties.n === 'Western Sahara');
+  const south = [[[-20, 20], [-5, 20], [-5, 27.6667], [-20, 27.6667], [-20, 20]]];
+  const strip = pc.intersection(rw(mp(ma)), south);
+  ws.geometry = {type: 'MultiPolygon', coordinates: rw(pc.union(rw(mp(ws)), strip))};
+  ma.geometry = {type: 'MultiPolygon', coordinates: rw(pc.difference(rw(mp(ma)), south))};
+}
+
 // Split shapes that hold more than one place: Bonaire, Sint Eustatius and Saba out of the Netherlands,
 // and Christmas Island / Cocos (Keeling) Islands out of "Indian Ocean Ter."
 {
@@ -91,7 +106,7 @@ const fc = feature(topo, topo.objects.countries);
   };
   for (const [n, c] of BES) {
     fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: bes.filter(poly => closest(poly)[0] === n)},
-      properties: {...props(by['535']), n, c}});
+      properties: {...props(by['535']), n, c, cs: undefined}});
   }
   const iot = fc.features.find(f => f.properties.n === 'Indian Ocean Ter.');
   fc.features.splice(fc.features.indexOf(iot), 1);
@@ -100,11 +115,13 @@ const fc = feature(topo, topo.objects.countries);
   fc.features.push({type: 'Feature', geometry: {type: 'MultiPolygon', coordinates: part(iot, x => x <= 100)}, properties: props(by['166'])});
 }
 
-// Saint Helena, Ascension and Tristan da Cunha: the 1:50m shape lacks Tristan, so use the 1:10m one
+// Use the 1:10m shape where the 1:50m one lacks islands: Tristan da Cunha (St Helena), Pitcairn Island, Grand Turk
 {
   const t10 = require('world-atlas/countries-10m.json');
-  const f10 = feature(t10, t10.objects.countries).features.find(f => f.id === '654');
-  fc.features.find(f => f.properties.n === by['654'].name.common).geometry = f10.geometry;
+  for (const id of ['654', '612', '796']) {
+    const f10 = feature(t10, t10.objects.countries).features.find(f => f.id === id);
+    fc.features.find(f => f.properties.n === by[id].name.common).geometry = f10.geometry;
+  }
 }
 
 // Overseas parts and distinct island groups drawn inside a larger shape get their own entries
@@ -167,6 +184,51 @@ for (const [n, x] of Object.entries(UK)) {
   const f = mu.find(f => f.properties.GEOUNIT === n);
   fc.features.push({type: 'Feature', geometry: f.geometry,
     properties: {n, r: 'Europe', s: 'Northern Europe', c: x.c, f: x.f, q: 1, pa: 'United Kingdom', st: 'Constituent country of the United Kingdom'}});
+}
+
+// Capital locations (cp: [lon, lat]) from Natural Earth's populated places: a town with the capital's name
+// that lies in, or within 60 km of, the place itself. A few gaps are filled by hand below.
+{
+  const d3 = require('d3');
+  const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const towns = JSON.parse(fs.readFileSync(path.join(__dirname, 'ne', 'ne_10m_populated_places_simple.geojson'))).features.map(f => f.properties);
+  const byName = {};
+  for (const t of towns) for (const n of new Set([t.name, t.nameascii, ...(t.namealt || '').split('|')].map(norm))) if (n) (byName[n] = byName[n] || []).push(t);
+  const km = (f, pt) => {
+    if (d3.geoContains(f, pt)) return 0;
+    let best = Infinity;
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const poly of polys) for (const q of poly[0]) best = Math.min(best, d3.geoDistance(q, pt) * 6371);
+    return best;
+  };
+  const HAND = {  // [lon, lat] where Natural Earth has no town of that name in the right place
+    'Western Sahara': [-13.203, 27.154], 'United States Virgin Islands': [-64.931, 18.342], 'British Indian Ocean Territory': [72.411, -7.313],
+    'Saint Helena': [-5.718, -15.925], 'Pitcairn Islands': [-130.101, -25.066], Anguilla: [-63.058, 18.217], 'British Virgin Islands': [-64.623, 18.426],
+    'Turks and Caicos Islands': [-71.142, 21.461], Montserrat: [-62.215, 16.706], Jersey: [-2.105, 49.186], Guernsey: [-2.536, 49.456],
+    Nauru: [166.920, -0.547], 'Saint Pierre and Miquelon': [-56.178, 46.780], 'Wallis and Futuna': [-176.174, -13.282], 'Saint Martin': [-63.083, 18.068],
+    'Saint Barthélemy': [-62.849, 17.896], 'French Southern and Antarctic Lands': [70.219, -49.350], 'Norfolk Island': [167.955, -29.056],
+    'Sint Maarten': [-63.047, 18.026], Bonaire: [-68.276, 12.150], 'Sint Eustatius': [-62.987, 17.482], Saba: [-63.232, 17.626],
+    'Christmas Island': [105.668, -10.422], 'Cocos (Keeling) Islands': [96.828, -12.188], Mayotte: [45.227, -12.781],
+    'Ascension Island': [-14.413, -7.926], 'Tristan da Cunha': [-12.311, -37.067]
+  };
+  const missing = [], used = [];
+  for (const f of fc.features) {
+    const p = f.properties;
+    if (!p.q || !p.c) continue;
+    if (HAND[p.n]) { p.cp = HAND[p.n]; if (km(f, p.cp) > 60) missing.push(p.n + ': hand location is ' + Math.round(km(f, p.cp)) + ' km away'); continue; }
+    const name = p.c.split(' and ')[0];
+    const cands = (byName[norm(name)] || []).map(t => ({t, d: km(f, [t.longitude, t.latitude])})).filter(x => x.d < 60)
+      .sort((a, b) => (b.t.adm0cap - a.t.adm0cap) || (a.d - b.d) || (b.t.pop_max - a.t.pop_max));
+    // otherwise: a town Natural Earth marks as a capital, lying in or right next to the place
+    const capTowns = cands.length ? cands : towns.filter(t => /capital/i.test(t.featurecla))
+      .map(t => ({t, d: km(f, [t.longitude, t.latitude])})).filter(x => x.d < 15).sort((a, b) => (b.t.adm0cap - a.t.adm0cap) || (b.t.pop_max - a.t.pop_max));
+    if (capTowns.length) {
+      p.cp = [+capTowns[0].t.longitude.toFixed(3), +capTowns[0].t.latitude.toFixed(3)];
+      if (!cands.length) used.push(`${p.n}: ${p.c} = ${capTowns[0].t.name} [${capTowns[0].t.featurecla}]`);
+    } else missing.push(p.n + ' (' + p.c + ')');
+  }
+  console.log('matched by capital status, check names:\n  ' + used.join('\n  '));
+  console.log('capitals located', fc.features.filter(f => f.properties.cp).length, '| missing:', missing.join(', ') || 'none');
 }
 
 // tr: dependent territory (hidden when the Territories switch is off); pa: the country it is part of

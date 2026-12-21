@@ -7,7 +7,8 @@ const COMMIT = 'ca96624a56bd078437bca8184e78163e5039ad19';
 const FILES = [
   'ne_10m_geography_marine_polys.geojson', // seas, gulfs, bays, oceans
   'ne_50m_lakes.geojson',                  // lakes
-  'ne_50m_admin_0_map_units.geojson'       // England, Scotland, Wales, Northern Ireland
+  'ne_50m_admin_0_map_units.geojson',      // England, Scotland, Wales, Northern Ireland
+  'ne_10m_populated_places_simple.geojson' // capital cities
 ];
 const dir = path.join(__dirname, 'ne');
 

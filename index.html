@@ -38,7 +38,8 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
 .pills{display:flex;gap:6px}
 .pill{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--dim);white-space:nowrap}
 button.pill{min-height:30px;font:inherit;font-size:13px;color:var(--dim)}
-button.pill[aria-pressed=false] b{color:var(--dim)}
+button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.pills{flex-wrap:wrap}
 .pill b{color:var(--ink);font-weight:600}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:10px}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
@@ -50,7 +51,7 @@ button.pill[aria-pressed=false] b{color:var(--dim)}
 </style>
 <header class="wrap">
   <h1>World map trainer</h1>
-  <div class="pills"><span class="pill">Streak <b id="streak">0</b></span><span class="pill">Best <b id="best">0</b></span><span class="pill">Right <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="false" title="Ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories <b>off</b></button></div>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · <b id="acc">–</b></span><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button></div>
 </header>
 <div class="wrap bar">
   <div class="seg" id="modes" role="group" aria-label="Mode">
@@ -90,7 +91,9 @@ button.pill[aria-pressed=false] b{color:var(--dim)}
 @keyframes pulse{from{stroke-opacity:1}to{stroke-opacity:0}}
 #labels{position:absolute;inset:0;pointer-events:none}
 .lab{position:absolute;transform:translate(-50%,-130%);background:#07192aee;color:var(--ink);font-size:14px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap}
-.lab.ok{background:var(--ok);color:#06261a}.lab.bad{background:#ff9f8a;color:#3a0d04}
+.lab.ok{background:var(--ok);color:#06261a}
+.lab.cap{transform:translate(-50%,45%);background:#fff;color:#14202b;font-weight:500;font-size:13px}
+#map .star{fill:#fff;stroke:#14202b;stroke-width:1.2px;vector-effect:non-scaling-stroke}.lab.bad{background:#ff9f8a;color:#3a0d04}
 .zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:40px;min-height:40px;padding:0;background:#07192acc;font-size:20px}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
@@ -159,8 +162,8 @@ const ARCTIC=['Russia','Canada','United States','Greenland','Norway','Sweden','F
 const W8=[8,5,3,2,1,.5];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const S={mode:'find',cat:'c',region:'World',terr:false,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
-try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1';
+const S={mode:'find',cat:'c',region:'World',terr:false,cap:false,t:null,done:false,hinted:false,recent:[],streak:0,best:0,stats:{},picked:null};
+try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.terr=localStorage.getItem('mapquiz.terr')==='1';S.cap=localStorage.getItem('mapquiz.cap')==='1';
   const u=JSON.parse(localStorage.getItem('mapquiz.view')||'{}');if(['find','name','explore'].includes(u.mode))S.mode=u.mode;if(['c','s','l','m'].includes(u.cat))S.cat=u.cat;if(typeof u.region==='string')S.region=u.region}catch(e){}
 const saveView=()=>{try{localStorage.setItem('mapquiz.view',JSON.stringify({mode:S.mode,cat:S.cat,region:S.region}))}catch(e){}};
 const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best}))}catch(e){}};
@@ -168,7 +171,7 @@ try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
 
 let feats=[],quiz=[],proj,path,T=d3.zoomIdentity,labels=[];
-const svg=d3.select('#map'),root=svg.append('g'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g');
+const svg=d3.select('#map'),root=svg.append('g'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g'),gk=root.append('g');
 let seas=[],lakes=[];
 const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'},m:{one:'place',q:'',all:'All',none:'places'}};
 const catOk=f=>S.cat==='m'||f.properties.k===S.cat;
@@ -182,7 +185,10 @@ $('regions').innerHTML=Object.keys(REG).map(r=>`<button data-r="${r}" aria-press
 document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===S.mode));
 document.querySelectorAll('#cats button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===S.cat));
 
-const isQ=f=>{const p=f.properties;return !!p.q&&(S.terr||!p.tr)};
+// with Capitals on, a country question asks for its capital (places without one are skipped)
+const capQ=f=>S.cap&&f.properties.k==='c';
+const isQ=f=>{const p=f.properties;return !!p.q&&(S.terr||!p.tr)&&(!capQ(f)||!!p.cp)};
+const skey=f=>capQ(f)?'cap:'+f.properties.n:f.properties.n;
 const fam=t=>[t,...feats.filter(f=>f.properties.pa===t.properties.n)];
 const inReg=f=>{const p=f.properties;return isQ(f)&&catOk(f)&&(S.region==='World'||p.R.includes(S.region))};
 
@@ -201,6 +207,7 @@ function layout(){
     const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
     for(const p of polys){const a=path.area(p);if(a>ba){ba=a;best=p}}
     f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);f.pb=polys.map(p=>path.bounds(p));
+    const cp=f.properties.cp;f.cpp=cp&&!(R.pole&&Math.abs(cp[1])<50)?proj(cp):null;
   }
   gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
@@ -214,7 +221,9 @@ function layout(){
 const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{T=e.transform;root.attr('transform',T);sizeMarks();place()});
 svg.call(zoom).on('dblclick.zoom',null);
 bg.on('click',e=>pick(null,e));
-function sizeMarks(){const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
+function capMark(f){gk.selectAll('path').data(f&&f.cpp?[f]:[]).join('path').attr('class','star').attr('d',d3.symbol(d3.symbolStar,90)());sizeMarks()}
+function showCap(f){if(!f||!f.cpp)return;capMark(f);label(f,'cap',f.properties.c,f.cpp)}
+function sizeMarks(){gk.selectAll('path').attr('transform',f=>`translate(${f.cpp[0]},${f.cpp[1]}) scale(${1/T.k})`);const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
 
 function paint(){
   for(const g of [gs,gc,gl])g.selectAll('path').attr('class',f=>cls(f));
@@ -232,9 +241,9 @@ function cls(f){
   return inReg(f)?base+' on':base+' off';
 }
 
-function label(f,c){labels.push({f,c});place()}
+function label(f,c,text,pt){labels.push({pt:pt||f.c,t:text||f.properties.n,c});place()}
 function place(){
-  $('labels').innerHTML=labels.map(l=>{const[x,y]=T.apply(l.f.c);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(l.f.properties.n)}</div>`}).join('');
+  $('labels').innerHTML=labels.map(l=>{const[x,y]=T.apply(l.pt);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(l.t)}</div>`}).join('');
 }
 function ring(f){gr.selectAll('circle').data(f&&f.a<400?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
 
@@ -248,11 +257,11 @@ function focus(f,ms=650){
 }
 
 function next(){
-  S.done=false;S.hinted=false;S.mark=null;labels=[];place();ring(null);
+  S.done=false;S.hinted=false;S.mark=null;labels=[];place();ring(null);capMark(null);
   const pool=quiz.filter(inReg);
   if(!pool.length){S.t=null;$('card').innerHTML=`<div class="ask"><div class="big" style="grid-column:1/-1">No ${KIND[S.cat].none} here</div></div><div id="fb">Pick another region.</div>`;paint();return}
   const cand=pool.filter(f=>!S.recent.includes(f.properties.n));
-  const ws=cand.map(f=>{const s=S.stats[f.properties.n];return s?W8[s.b]:3});
+  const ws=cand.map(f=>{const s=S.stats[skey(f)];return s?W8[s.b]:3});
   let r=Math.random()*d3.sum(ws),i=0;while(r>ws[i]&&i<ws.length-1){r-=ws[i];i++}
   S.t=cand[i];S.recent=[S.t.properties.n,...S.recent].slice(0,Math.min(6,pool.length-1));
   if(T.k>1.01)svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
@@ -262,11 +271,12 @@ function next(){
 }
 
 function options(t){
-  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k&&f.properties.pa!==p.n&&f.properties.n!==p.pa);
+  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k&&f.properties.pa!==p.n&&f.properties.n!==p.pa&&(!capQ(t)||(f.properties.cp&&f.properties.c!==p.c)));
   let o=sh(same.filter(f=>p.k==='c'?(p.pa?f.properties.pa===p.pa:f.properties.s===p.s):(p.t==='Ocean'?f.properties.t==='Ocean':false)));
   if(p.k!=='c'&&p.t!=='Ocean'){const g=t.g||(t.g=d3.geoCentroid(t));o=sh(same.filter(f=>f.properties.t!=='Ocean').map(f=>[f,d3.geoDistance(g,f.g||(f.g=d3.geoCentroid(f)))]).sort((x,y)=>x[1]-y[1]).slice(0,6).map(x=>x[0]))}
   if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f)&&f.properties.R.some(x=>p.R.includes(x)))));
   if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f))));
+  if(capQ(t))o=o.filter((f,i)=>o.findIndex(g=>g.properties.c===f.properties.c)===i);
   return d3.shuffle([t,...o.slice(0,3)]);
 }
 
@@ -288,7 +298,7 @@ function near(e,t){
 }
 
 function pick(f,e){
-  if(S.mode==='explore'){if(!f||!isQ(f)||!catOk(f)||!inReg(f))f=nearest(e);if(!f)return;S.picked=f;labels=[];label(f);paint();card();return}
+  if(S.mode==='explore'){if(!f||!isQ(f)||!catOk(f)||!inReg(f))f=nearest(e);if(!f)return;S.picked=f;labels=[];capMark(null);label(f);if(f.properties.k==='c')showCap(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
   const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&fam(S.t).some(g=>d3.geoContains(g,ll))})();
   if(f&&(!isQ(f)||!catOk(f))&&!near(e,S.t)&&!inside)return;
@@ -298,7 +308,7 @@ function pick(f,e){
 }
 
 function grade(ok,f){
-  const t=S.t,n=t.properties.n,s=st(n);S.done=true;
+  const t=S.t,n=t.properties.n,s=st(skey(t));S.done=true;
   if(ok){s.r++;if(!S.hinted)s.b=Math.min(5,s.b+1);S.streak++;S.best=Math.max(S.best,S.streak)}
   else{s.w++;s.b=0;S.streak=0}
   save();
@@ -306,7 +316,7 @@ function grade(ok,f){
   if(!ok&&f)S.mark[f.properties.n]='bad';
   labels=[];
   label(t,'ok');if(!ok&&f)label(f,'bad');if(S.mode==='find'&&!ok)focus(t);
-  ring(null);paint();card(ok,f);stats();
+  ring(null);if(capQ(t))showCap(t);paint();card(ok,f);stats();
   if(ok)S.timer=setTimeout(()=>{if(S.done)next()},S.mode==='find'?1100:1300);
 }
 
@@ -315,21 +325,27 @@ function card(ok,f){
   if(S.mode==='explore'){
     const g=S.picked;
     if(!g){c.innerHTML=`<div class="ask"><div class="k">Explore</div><div class="big" style="grid-column:1/-1">Tap any ${KIND[S.cat].one}</div></div><div id="fb">Pinch or use + and − to zoom in on small places.</div>`;return}
-    const q=g.properties,s=S.stats[q.n];
+    const q=g.properties,s=S.stats[skey(g)];
     if(q.k!=='c'){c.innerHTML=`<div class="ask"><div class="k">${esc(q.t)}</div><div class="big" style="grid-column:1/-1">${esc(q.n)}</div></div>
     <div class="facts"><span>${q.k==='s'?'Borders':'Region'} <b>${esc(regTxt(q))}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;return}
     c.innerHTML=`<div class="ask"><div class="k">${esc(q.s||q.r)}</div><span class="flag">${esc(q.f)}</span><div class="big">${esc(q.n)}</div></div>
-    <div class="facts">${q.st?`<span>Status <b>${esc(q.st)}</b></span>`:''}<span>Capital <b>${esc(q.c||'—')}</b></span><span>Region <b>${esc(q.r)}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;
+    <div class="facts">${q.st?`<span>Status <b>${esc(q.st)}</b></span>`:''}<span>${q.cs?'Capitals':'Capital'} <b>${esc((q.cs||[q.c||'—']).join(', '))}</b></span><span>Region <b>${esc(q.r)}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;
     return;
   }
   let fb='';
   if(S.done){
-    if(ok)fb=`<b>Correct.</b> Region: ${esc(regTxt(p))}.`;
+    if(capQ(t))fb=ok?`<b>Correct.</b> ${esc(p.c)} is the capital of ${esc(p.n)}.`:S.mode==='find'?`${f?`That's <b>${esc(f.properties.n)}</b>. `:''}${esc(p.c)} is the capital of <b>${esc(p.n)}</b>, shown in green.`:`The capital of ${esc(p.n)} is <b>${esc(p.c)}</b>.`;
+    else if(ok)fb=`<b>Correct.</b> Region: ${esc(regTxt(p))}.`;
     else if(S.mode==='find')fb=f?`That's <b>${esc(f.properties.n)}</b>. ${esc(p.n)} is shown in green.`:`${esc(p.n)} is shown in green.`;
     else fb=`It's <b>${esc(p.n)}</b>. Region: ${esc(regTxt(p))}.`;
   } else if(S.hinted&&S.mode==='find') fb=p.k==='c'?`Hint: it's in <b>${esc(p.s||p.r)}</b> (flashed on the map).`:p.t==='Ocean'?`Hint: it's one of the five <b>oceans</b>.`:`Hint: it's a <b>${esc(p.t.toLowerCase())}</b>, ${p.R.length?'in '+esc(regTxt(p)):'near Antarctica'}.`;
   const btns=S.done?`<button class="next" id="nx">Next</button>`:`<button id="hint">Hint</button><button id="skip">Skip</button>`;
-  if(S.mode==='find'){
+  if(S.mode==='find'&&capQ(t)){
+    c.innerHTML=`<div class="ask"><div class="k">Which ${p.st&&!p.pa?'place':'country'} has this capital? Tap it on the map</div><div class="big" style="grid-column:1/3">${esc(p.c)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
+  } else if(S.mode==='name'&&capQ(t)){
+    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px);grid-column:1/3">What is the capital of ${esc(p.n)}?</div><div class="acts">${btns}</div></div>
+    <div id="opts">${S.opts.map((o,i)=>{let k='';if(S.done){if(o===t)k='ok';else if(f===o)k='no'}return `<button data-i="${i}" class="${k}" ${S.done?'disabled':''}>${esc(o.properties.c)}</button>`}).join('')}</div><div id="fb">${fb}</div>`;
+  } else if(S.mode==='find'){
     c.innerHTML=`<div class="ask"><div class="k">Tap this ${esc(word(p))} on the map</div>${p.f?`<span class="flag">${esc(p.f)}</span>`:''}<div class="big"${p.f?'':' style="grid-column:1/3"'}>${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
   } else {
     c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px)">${t.properties.k==='c'&&t.properties.st&&!t.properties.pa?'Which place is this?':KIND[t.properties.k].q}</div><div class="acts">${btns}</div></div>
@@ -340,7 +356,7 @@ function card(ok,f){
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='nx'){clearTimeout(S.timer);next()}
-  else if(b.id==='skip'){const s=st(S.t.properties.n);s.b=Math.max(0,s.b-1);save();next()}
+  else if(b.id==='skip'){const s=st(skey(S.t));s.b=Math.max(0,s.b-1);save();next()}
   else if(b.id==='hint'&&!S.hinted){
     S.hinted=true;const sub=S.t.properties.s;
     if(S.mode==='name'){const wrong=S.opts.filter(o=>o!==S.t);const x=wrong[Math.floor(Math.random()*wrong.length)];S.opts=S.opts.filter(o=>o!==x);card();return}
@@ -375,10 +391,14 @@ $('regions').addEventListener('click',e=>{
   document.querySelectorAll('#regions button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   S.recent=[];layout();stats();if(S.mode==='explore'){S.picked=null;labels=[];place();card()}else next();
 });
-function terrUI(){const b=$('terr');b.setAttribute('aria-pressed',S.terr);b.querySelector('b').textContent=S.terr?'on':'off'}
+function terrUI(){$('terr').setAttribute('aria-pressed',S.terr)}
 terrUI();
 $('terr').onclick=()=>{S.terr=!S.terr;try{localStorage.setItem('mapquiz.terr',S.terr?'1':'0')}catch(e){}terrUI();
   S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();paint();card()}else next()};
+function capUI(){$('capt').setAttribute('aria-pressed',S.cap)}
+capUI();
+$('capt').onclick=()=>{S.cap=!S.cap;try{localStorage.setItem('mapquiz.cap',S.cap?'1':'0')}catch(e){}capUI();
+  S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();capMark(null);paint();card()}else next()};
 $('zin').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1.8);
 $('zout').onclick=()=>svg.transition().duration(300).call(zoom.scaleBy,1/1.8);
 $('zreset').onclick=()=>svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity);
@@ -387,19 +407,19 @@ function stats(){
   $('streak').textContent=S.streak;$('best').textContent=S.best;
   let r=0,w=0;for(const k in S.stats){r+=S.stats[k].r;w+=S.stats[k].w}
   $('acc').textContent=r+w?Math.round(100*r/(r+w))+'%':'–';
-  $('barsh').textContent=`How well you know the ${KIND[S.cat].none}`;
+  $('barsh').textContent=S.cap&&S.cat==='c'?'How well you know the capitals':`How well you know the ${KIND[S.cat].none}`;
   $('bars').innerHTML=Object.keys(REG).map(g=>{
-    const pool=quiz.filter(f=>isQ(f)&&catOk(f)&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[f.properties.n]||{}).b>=3).length;
+    const pool=quiz.filter(f=>isQ(f)&&catOk(f)&&(g==='World'||f.properties.R.includes(g))),L=pool.filter(f=>(S.stats[skey(f)]||{}).b>=3).length;
     if(!pool.length)return '';
     return `<div class="row"><span>${g==='World'?'All':SHORT[g]||g}</span><div class="track"><i style="width:${100*L/pool.length}%"></i></div><span>${L}/${pool.length}</span></div>`}).join('');
   const tr=Object.entries(S.stats).filter(([n,s])=>s.w>0&&s.b<3).sort((a,b)=>(b[1].w-b[1].r)-(a[1].w-a[1].r)).slice(0,10);
-  $('trouble').innerHTML=tr.length?tr.map(([n,s])=>`<button data-n="${esc(n)}">${esc(n)}<small>missed ${s.w}×</small></button>`).join(''):'<p>Nothing yet. Places you miss will show up here.</p>';
+  $('trouble').innerHTML=tr.length?tr.map(([n,s])=>`<button data-n="${esc(n)}">${esc(n.startsWith('cap:')?'Capital of '+n.slice(4):n)}<small>missed ${s.w}×</small></button>`).join(''):'<p>Nothing yet. Places you miss will show up here.</p>';
 }
 $('trouble').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const f=quiz.find(q=>q.properties.n===b.dataset.n);if(!f)return;
+  const b=e.target.closest('button');if(!b)return;const f=quiz.find(q=>q.properties.n===b.dataset.n.replace(/^cap:/,''));if(!f)return;
   if(S.region!=='World'&&!f.properties.R.includes(S.region))document.querySelector('#regions button[data-r="World"]').click();
   if(!catOk(f))setCat(f.properties.k);
-  setMode('explore');S.picked=f;labels=[];label(f);paint();card();focus(f);$('stage').scrollIntoView({behavior:'smooth',block:'center'});
+  setMode('explore');S.picked=f;labels=[];label(f);if(f.properties.k==='c')showCap(f);paint();card();focus(f);$('stage').scrollIntoView({behavior:'smooth',block:'center'});
 });
 $('reset').onclick=e=>{
   const b=e.target;if(b.dataset.arm){S.stats={};S.best=0;S.streak=0;save();stats();b.textContent='Reset my progress';delete b.dataset.arm}

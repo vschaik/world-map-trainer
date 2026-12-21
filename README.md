@@ -15,7 +15,9 @@ Practise the whole world, one continent, or the Arctic or Antarctic, in one of t
 
 - **Find it**: tap the named place.
 - **Name it**: pick the highlighted place from four nearby choices.
-- **Explore**: tap anything to see its name and details.
+- **Explore**: tap anything to see its name and details; for countries, the capital is marked with a star.
+
+Turn on **Capitals** (off by default) to quiz capital cities instead of countries: *Find it* names a capital and you tap its country; *Name it* highlights a country and you pick its capital from four nearby ones. Places without a capital (a few uninhabited islands) are skipped, and capital progress is kept separately from country progress.
 
 Missed places come back more often until you get them right three times in a row.
 Progress is stored in each person's own browser (localStorage) and never leaves their device.
@@ -41,15 +43,20 @@ Adjustments to that rule:
 
 - **Added without an ISO code:** England, Scotland, Wales and Northern Ireland, from Natural Earth's map units layer; and the Canary Islands (out of Spain's shape) and Madeira and the Azores (out of Portugal's), Spain's and Portugal's autonomous island regions. The United Kingdom is still asked as a whole as well: when asked for the UK, a tap anywhere in it counts, and when asked to name the UK all four parts light up.
 - **Split out of a larger shape:** Bonaire, Sint Eustatius and Saba (from the Netherlands, asked separately although they share one ISO code); Saint Helena, Ascension Island and Tristan da Cunha (one British Overseas Territory and one ISO code, but three islands up to 2,400 km apart, each with its own administration; the shape comes from the 1:10m map, as the 1:50m one lacks Tristan da Cunha); French Guiana, Guadeloupe, Martinique, Réunion and Mayotte (from France); Svalbard and Jan Mayen (from Norway, asked separately although they share one ISO code); Christmas Island and the Cocos (Keeling) Islands (stored together in Natural Earth).
-- **Taken from the more detailed 1:10m map** because the 1:50m map has no shape for them: Tuvalu, Gibraltar and the US Minor Outlying Islands.
+- **Taken from the more detailed 1:10m map** because the 1:50m map has no shape for them: Tuvalu, Gibraltar and the US Minor Outlying Islands; and, because the 1:50m shape lacks the island with the capital, Pitcairn Island and Grand Turk.
 - **Merged:** Ashmore and Cartier Islands are part of Australia's shape.
 - **Renamed:** South Georgia is listed under its full name, South Georgia and the South Sandwich Islands, because its shape includes both.
+- **Western Sahara redrawn on its recognised border:** Natural Earth's 1:50m shapes give Morocco everything west of the Moroccan-built wall (the de facto line of control). The app redraws the boundary on the 27°40′N parallel, as on UN maps and in most atlases, so Western Sahara has its full extent of about 266,000 km².
 - **Merged into the internationally recognised country:** Somaliland is part of Somalia's shape and Northern Cyprus part of Cyprus's (Natural Earth draws them separately, but neither has an ISO code).
 - **Not asked:** Tokelau and Bouvet Island (no shape in Natural Earth), and the Siachen Glacier (a small disputed area between India and Pakistan, drawn on the map but without an ISO code).
 
 The **Territories** switch in the header turns the 57 dependent territories on or off (it is off by default). With it off, 202 are asked: the UN members, Vatican City, the partially recognised states, Western Sahara and the four UK nations. Overseas parts of a country (French Guiana and the other French overseas departments, Svalbard and Jan Mayen, Bonaire, Sint Eustatius and Saba, the Canary Islands, Madeira and the Azores) then simply count as part of France, Norway, the Netherlands, Spain or Portugal.
 
 Every place that isn't a fully recognised independent state shows its status in Explore, for example "Crown Dependency", "British Overseas Territory" or "Special administrative region of China". The quiz calls these "this place" rather than "this country".
+
+### Capitals
+
+Capital names come from the mledoze/countries dataset (South Africa lists all three of its capitals; the quiz uses Pretoria). Their locations come from Natural Earth's populated places layer: a town with the capital's name lying in, or within 60 km of, the place itself, or failing that a town Natural Earth marks as a capital there. 27 small territories that Natural Earth doesn't cover, and Western Sahara, have their capital's location entered by hand in `tools/countries.js`, each checked to lie within 60 km of the place.
 
 ### Seas, gulfs and bays (98)
 
@@ -107,7 +114,7 @@ npm run data
 
 This downloads the Natural Earth layers it needs into `tools/ne/` (pinned to one commit, so the result is repeatable), then runs:
 
-- `countries.js`: chooses the countries and territories, splits and merges shapes, adds the UK's four countries, statuses and regions, and writes `../countries.json`
+- `countries.js`: chooses the countries and territories, splits and merges shapes, adds the UK's four countries, statuses, regions and capital locations, and writes `../countries.json`
 - `water.js`: chooses the seas, gulfs, bays and lakes, gives lakes their display names, works out each one's regions from the country data, and writes `../water.json`
 
 To change which places are included, edit the lists near the top of those two scripts and run `npm run data` again. The README sections above describe the rules they implement.
@@ -120,5 +127,6 @@ To change which places are included, edit the lists near the top of those two sc
 ## Credits and licences
 
 - Map shapes: Natural Earth (public domain): countries via the world-atlas package (ISC); England, Scotland, Wales and Northern Ireland from the map units layer; seas and lakes from the marine areas and lakes layers.
+- Capital locations: Natural Earth populated places (public domain).
 - Country names, regions, capitals and flags: mledoze/countries (ODbL 1.0). If you redistribute `countries.json`, keep this attribution.
 - d3 and topojson-client (ISC). Fonts: Outfit and Inter (SIL Open Font License).
