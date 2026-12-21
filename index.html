@@ -33,7 +33,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <body>
 
 <style>
-header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px}
+header{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+header.wrap{padding-top:12px;padding-bottom:14px}
 header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-space:nowrap}
 .pills{display:flex;gap:6px}
 .pill{background:var(--panel);border-radius:999px;padding:4px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
@@ -41,6 +42,7 @@ button.pill{min-height:30px;font:inherit;font-size:12.5px;color:var(--dim)}
 button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 .pills{flex-wrap:wrap;gap:6px}
 .pills .br{flex-basis:100%;height:0}
+@media(max-width:600px){.pills{flex-basis:100%}.pills>.pill{flex:1 1 0;text-align:center;font-size:13.5px;min-height:36px}.pills>span.pill{line-height:28px}}
 .pill b{color:var(--ink);font-weight:600}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:10px}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
@@ -52,7 +54,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 </style>
 <header class="wrap">
   <h1>World map trainer</h1>
-  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · <b id="acc">–</b></span><span class="br"></span><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button><button class="pill" id="globe" aria-pressed="false" title="Show the world as a globe you can spin">Globe</button></div>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · Right <b id="acc">–</b></span><span class="br"></span><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button><button class="pill" id="globe" aria-pressed="false" title="Show the world as a globe you can spin">Globe</button></div>
 </header>
 <div class="wrap bar">
   <div class="seg" id="modes" role="group" aria-label="Mode">
