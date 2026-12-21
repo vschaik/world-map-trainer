@@ -323,10 +323,11 @@ function place(){
 function ring(f){gr.selectAll('circle').data(f&&f.a<400&&isFinite(f.c[0])?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
 
 function focus(f,ms=650){
-  if(S.globe){const b=d3.geoBounds(f.best||f),span=Math.max(.5,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));G.auto=true;turnTo(f.gc||f.g,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
+  if(S.globe){const b=d3.geoBounds(f.best||f),span=Math.max(8,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));G.auto=true;turnTo(f.gc||f.g,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
   const[[x0,y0],[x1,y1]]=f.bb;
-  const bw=Math.max(x1-x0,1),bh=Math.max(y1-y0,1);
+  // never frame less than about 8 degrees of map, so tiny islands keep some surroundings for context
+  const m=proj.scale()*8*Math.PI/180,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.3*Math.min(w/bw,h/bh)));
   const[cx,cy]=f.c;
   svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
