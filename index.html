@@ -260,18 +260,23 @@ const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{
 svg.call(zoom).on('dblclick.zoom',null);
 bg.on('click',e=>pick(null,e));
 // the theme's colours as the browser resolves them (a canvas can't read light-dark() values directly)
-function colours(){const e=document.createElement('i');e.style.display='none';document.body.append(e);const v=n=>{e.style.color=`var(${n})`;return getComputedStyle(e).color};const c={sea:v('--sea'),land:v('--land'),edge:v('--edge')};e.remove();return c}
+function colours(){const e=document.createElement('i');e.style.display='none';document.body.append(e);const v=n=>{e.style.color=`var(${n})`;return getComputedStyle(e).color};const c={sea:v('--sea'),land:v('--land'),edge:v('--edge'),acc:v('--acc')};e.remove();return c}
 function drawSpin(){
   const cv=$('spin'),el=$('stage'),w=el.clientWidth,h=el.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
   const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const p=d3.geoOrthographic().clipAngle(90).rotate(G.rot).translate([w/2,h/2]).scale(proj.scale()*T.k),gp=d3.geoPath(p,ctx),c=colours();
+  const p=d3.geoOrthographic().clipAngle(90).rotate(G.rot).translate([w/2,h/2]).scale(proj.scale()*T.k),gp=d3.geoPath(p,ctx),c=G.col||(G.col=colours());
   ctx.beginPath();gp({type:'Sphere'});ctx.fillStyle=c.sea;ctx.fill();
   if(G.lite){ctx.beginPath();gp(G.lite.land);ctx.fillStyle=c.land;ctx.fill();ctx.beginPath();gp(G.lite.borders);ctx.strokeStyle=c.edge;ctx.lineWidth=.6;ctx.stroke()}
+  // the place in question stays visible in full detail while the globe moves (the outline leaves out small islands)
+  const hl=S.mode==='name'&&!S.done&&S.t?fam(S.t):S.mode==='explore'&&S.picked?[S.picked]:null;
+  if(hl){ctx.beginPath();for(const g of hl)gp(g);ctx.fillStyle=c.acc;ctx.fill();
+    const f=hl[0],pt=f.gc||f.g,ctr=p.invert([w/2,h/2]);
+    if(pt&&ctr&&d3.geoDistance(pt,ctr)<Math.PI/2&&gp.area(f.best||f)<150){const[x,y]=p(pt);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.strokeStyle=c.acc;ctx.lineWidth=2;ctx.stroke()}}
 }
 function spin(){
   proj.rotate(G.rot);
-  if(!G.spinning){G.spinning=true;$('spin').style.display='block';root.style('visibility','hidden');$('labels').style.visibility='hidden'}
+  if(!G.spinning){G.spinning=true;G.col=null;$('spin').style.display='block';root.style('visibility','hidden');$('labels').style.visibility='hidden'}
   drawSpin();
 }
 function settle(){
