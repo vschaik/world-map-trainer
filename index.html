@@ -65,6 +65,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 #map path{fill:var(--land);stroke:var(--edge);stroke-width:.6px;vector-effect:non-scaling-stroke;transition:fill .25s}
 #map path.c.off{fill:var(--off);stroke:#ffffff22}
 #map path.land{pointer-events:none}
+#map path.c.dim{fill:var(--off);stroke:#ffffff22}
 #map circle.land{display:none}
 #map path.flash{fill:#ffd27a}
 #map path.sel{fill:#ffd27a}
@@ -329,7 +330,9 @@ function paint(){
 function cls(f){
   const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
   if(p.pa&&S.t&&p.pa===S.t.properties.n&&!(S.mark&&S.mark[n])){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
-  if(!isQ(f))return 'c land';
+  // places not being asked (Antarctica, hidden territories) still dim outside the selected region, like countries
+  if(!isQ(f)){const home=p.q?p.R:{Antarctica:['Antarctic'],'Siachen Glacier':['Asia']}[n]||[];
+    return 'c land'+((S.cat==='c'||S.cat==='m')&&S.region!=='World'&&!home.includes(S.region)?' dim':'')}
   if(!catOk(f))return p.k==='c'?'c land':base+' off';
   if(S.mark&&S.mark[n])return base+' on '+S.mark[n];
   if(S.mode==='name'&&S.t===f&&!S.done)return base+' on tgt';
