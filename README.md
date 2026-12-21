@@ -15,7 +15,7 @@ Practise the whole world, one continent, or the Arctic or Antarctic, in one of t
 
 - **Find it**: tap the named place.
 - **Name it**: pick the highlighted place from four nearby choices.
-- **Explore**: tap anything to see its name and details; for countries, the capital is marked with a star.
+- **Explore**: tap anything to see its name and details. Zoomed in to about continent level, every capital in the region is marked with a small star; the tapped country's capital gets a larger star and its name.
 
 Turn on **Globe** (off by default) to see the world as a globe, without the stretching of a flat map: drag to spin it, pinch or use + and − to zoom. Choosing a region turns the globe to it, and *Name it* (or a wrong answer in *Find it*) turns it to the place in question. While the globe is moving it shows a simplified outline (`lite.json`), and redraws in full detail when it stops.
 

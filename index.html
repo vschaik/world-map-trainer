@@ -40,10 +40,8 @@ header h1{font-size:clamp(22px,5vw,40px);font-weight:700;flex:1 1 auto;white-spa
 .pill{background:var(--panel);border-radius:999px;padding:4px 9px;font-size:12.5px;color:var(--dim);white-space:nowrap}
 button.pill{min-height:30px;font:inherit;font-size:12.5px;color:var(--dim)}
 button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
-.pills{flex-wrap:wrap;gap:6px}
-.pills .br{flex-basis:100%;height:0}
-.pills{flex-basis:100%}.pills>.pill{flex:1 1 0;text-align:center;font-size:13.5px;min-height:36px}.pills>span.pill{line-height:28px}
-@media(min-width:601px){.pills .br{display:none}.pills>span.pill{flex:2 1 0}}
+.pills{flex-wrap:wrap;gap:6px;flex-basis:100%}.pills>.pill{flex:1 1 0;text-align:center;font-size:13.5px;min-height:36px}.pills>span.pill{line-height:28px}
+.opts{padding-top:14px}.opts .pills{margin-top:2px}
 .pill b{color:var(--ink);font-weight:600}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-bottom:10px}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:4px;gap:4px;flex:1 1 300px;max-width:420px}
@@ -55,26 +53,12 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 </style>
 <header class="wrap">
   <h1>World map trainer</h1>
-  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · Right <b id="acc">–</b></span><span class="br"></span><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button><button class="pill" id="globe" aria-pressed="false" title="Show the world as a globe you can spin">Globe</button></div>
+  <div class="pills"><span class="pill">Streak <b id="streak">0</b> · Best <b id="best">0</b> · Right <b id="acc">–</b></span></div>
 </header>
-<div class="wrap bar">
-  <div class="seg" id="modes" role="group" aria-label="Mode">
-    <button data-mode="find" aria-pressed="true">Find it</button>
-    <button data-mode="name" aria-pressed="false">Name it</button>
-    <button data-mode="explore" aria-pressed="false">Explore</button>
-  </div>
-  <div class="seg" id="cats" role="group" aria-label="What to learn">
-    <button data-cat="c" aria-pressed="true">Countries</button>
-    <button data-cat="s" aria-pressed="false">Seas</button>
-    <button data-cat="l" aria-pressed="false">Lakes</button>
-    <button data-cat="m" aria-pressed="false">Mixed</button>
-  </div>
-  <div class="chips" id="regions" role="group" aria-label="Region"></div>
-</div>
 
 <style>
-#stage{position:relative;height:clamp(260px,min(calc(100svh - 430px),70vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
-#stage.globe{background:#061523;height:clamp(300px,min(calc(100svh - 400px),96vw),680px)}
+#stage{position:relative;height:clamp(260px,min(calc(100svh - 340px),80vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
+#stage.globe{background:#061523;height:clamp(300px,min(calc(100svh - 330px),96vw),680px)}
 #map path.sphere{fill:var(--sea);stroke:#ffffff26;stroke-width:1px;pointer-events:none}
 #spin{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 #map{width:100%;height:100%;display:block}
@@ -100,7 +84,8 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 .lab{position:absolute;transform:translate(-50%,-130%);background:#07192aee;color:var(--ink);font-size:14px;font-weight:600;padding:4px 9px;border-radius:8px;white-space:nowrap}
 .lab.ok{background:var(--ok);color:#06261a}
 .lab.cap{transform:translate(-50%,45%);background:#fff;color:#14202b;font-weight:500;font-size:13px}
-#map .star{fill:#fff;stroke:#14202b;stroke-width:1.2px;vector-effect:non-scaling-stroke}.lab.bad{background:#ff9f8a;color:#3a0d04}
+#map .star{fill:#fff;stroke:#14202b;stroke-width:1.2px;vector-effect:non-scaling-stroke}
+#map .cstar{fill:#fff;stroke:#14202b;stroke-width:.8px;vector-effect:non-scaling-stroke;pointer-events:none}.lab.bad{background:#ff9f8a;color:#3a0d04}
 .zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:40px;min-height:40px;padding:0;background:#07192acc;font-size:20px}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
@@ -131,6 +116,21 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 .facts{display:flex;gap:20px;flex-wrap:wrap;color:var(--dim);font-size:15px}.facts b{color:var(--ink);font-weight:600}
 </style>
 <div class="wrap" style="padding:0"><section id="card" aria-live="polite"></section></div>
+<div class="wrap bar opts">
+  <div class="seg" id="modes" role="group" aria-label="Mode">
+    <button data-mode="find" aria-pressed="true">Find it</button>
+    <button data-mode="name" aria-pressed="false">Name it</button>
+    <button data-mode="explore" aria-pressed="false">Explore</button>
+  </div>
+  <div class="seg" id="cats" role="group" aria-label="What to learn">
+    <button data-cat="c" aria-pressed="true">Countries</button>
+    <button data-cat="s" aria-pressed="false">Seas</button>
+    <button data-cat="l" aria-pressed="false">Lakes</button>
+    <button data-cat="m" aria-pressed="false">Mixed</button>
+  </div>
+  <div class="chips" id="regions" role="group" aria-label="Region"></div>
+  <div class="pills" role="group" aria-label="Options"><button class="pill" id="terr" aria-pressed="false" title="Also ask about dependent territories such as Gibraltar, Réunion or Hong Kong">Territories</button><button class="pill" id="capt" aria-pressed="false" title="Quiz capital cities instead of countries">Capitals</button><button class="pill" id="globe" aria-pressed="false" title="Show the world as a globe you can spin">Globe</button></div>
+</div>
 
 <style>
 #prog{padding-top:28px;padding-bottom:40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
@@ -190,7 +190,7 @@ const Q={
   mul([a1,b1,c1,d1],[a2,b2,c2,d2]){return [a1*a2-b1*b2-c1*c2-d1*d2,a1*b2+b1*a2+c1*d2-d1*c2,a1*c2-b1*d2+c1*a2+d1*b2,a1*d2+b1*c2-c1*b2+d1*a2]}
 };
 let lastZ=null;
-const svg=d3.select('#map'),root=svg.append('g'),gsph=root.append('path').attr('class','sphere'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gr=root.append('g'),gk=root.append('g');
+const svg=d3.select('#map'),root=svg.append('g'),gsph=root.append('path').attr('class','sphere'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gcap=root.append('g'),gr=root.append('g'),gk=root.append('g');
 let seas=[],lakes=[];
 const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'},m:{one:'place',q:'',all:'All',none:'places'}};
 const catOk=f=>S.cat==='m'||f.properties.k===S.cat;
@@ -244,6 +244,7 @@ function project(){
   gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gc.selectAll('path').data(feats).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
   gl.selectAll('path').data(lakes).join('path').attr('d',path).on('click',(e,f)=>pick(f,e));
+  gcap.selectAll('path').data(quiz.filter(f=>f.properties.k==='c'&&f.cpp)).join('path').attr('class','cstar').attr('d',d3.symbol(d3.symbolStar,36)());
   gm.selectAll('circle').data(quiz.filter(f=>f.a<60&&isFinite(f.c[0]))).join('circle').attr('cx',f=>f.c[0]).attr('cy',f=>f.c[1]).on('click',(e,f)=>{e.stopPropagation();pick(f,e)});
 }
 
@@ -267,7 +268,15 @@ function drawSpin(){
   const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const p=d3.geoOrthographic().clipAngle(90).rotate(G.rot).translate([w/2,h/2]).scale(proj.scale()*T.k),gp=d3.geoPath(p,ctx),c=G.col||(G.col=colours());
   ctx.beginPath();gp({type:'Sphere'});ctx.fillStyle=c.sea;ctx.fill();
-  if(G.lite){ctx.beginPath();gp(G.lite.land);ctx.fillStyle=c.land;ctx.fill();ctx.beginPath();gp(G.lite.borders);ctx.strokeStyle=c.edge;ctx.lineWidth=.6;ctx.stroke()}
+  // detail follows the zoom: zoomed right in, every shape in view in full; otherwise the light outline,
+  // plus (from 2x) the small islands it leaves out, in full detail, and dots for the tiniest places
+  const ctr0=p.invert([w/2,h/2]),ang=Math.min(Math.PI/2,Math.asin(Math.min(1,Math.hypot(w,h)/2/(proj.scale()*T.k)))),inView=(g,rad)=>ctr0&&d3.geoDistance(g,ctr0)-rad<ang;
+  if(T.k>=6){ctx.beginPath();for(const f of feats)if(inView(f.gc,f.gr))gp(f);ctx.fillStyle=c.land;ctx.fill();ctx.strokeStyle=c.edge;ctx.lineWidth=.6;ctx.stroke()}
+  else if(G.lite){ctx.beginPath();gp(G.lite.land);ctx.fillStyle=c.land;ctx.fill();ctx.beginPath();gp(G.lite.borders);ctx.strokeStyle=c.edge;ctx.lineWidth=.6;ctx.stroke();
+    if(T.k>=2){ctx.beginPath();for(const s of G.isles)if(inView(s.c,s.r))gp(s.g);ctx.fillStyle=c.land;ctx.fill()}}
+  const z=T.k*proj.scale()/(w/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));
+  ctx.beginPath();for(const f of G.tiny){if(!isQ(f)||!catOk(f)||!inView(f.gc,0))continue;if(gp.area(f.best)>=60)continue;const[x,y]=p(f.gc);ctx.moveTo(x+rr,y);ctx.arc(x,y,rr,0,7)}
+  ctx.fillStyle=c.land;ctx.fill();ctx.strokeStyle=c.edge;ctx.lineWidth=1;ctx.stroke();
   // highlighted places stay visible in full detail while the globe moves (the outline leaves out small islands):
   // the place in question, the selected place in Explore, and the right and wrong answers after a question
   const ctr=p.invert([w/2,h/2]),front=pt=>pt&&ctr&&d3.geoDistance(pt,ctr)<Math.PI/2,bad='#ff9f8a';
@@ -309,7 +318,8 @@ function turnTo(c,k,ms=700,then){
 const regionView=()=>{const v=GV[S.region]||GV.World;turnTo(v.c,v.k)};
 function capMark(f){gk.selectAll('path').data(f&&f.cpp?[f]:[]).join('path').attr('class','star').attr('d',d3.symbol(d3.symbolStar,90)());sizeMarks()}
 function showCap(f){if(!f||!f.cpp)return;capMark(f);label(f,'cap',f.properties.c,f.cpp)}
-function sizeMarks(){gk.selectAll('path').attr('transform',f=>f.cpp?`translate(${f.cpp[0]},${f.cpp[1]}) scale(${1/T.k})`:null).style('display',f=>f.cpp?null:'none');const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
+function sizeMarks(){const zc=T.k*proj.scale()/($('stage').clientWidth/5.4),showC=(S.mode==='explore'||S.cap)&&(S.cat==='c'||S.cat==='m')&&zc>=2.5;
+  gcap.selectAll('path').attr('transform',f=>`translate(${f.cpp[0]},${f.cpp[1]}) scale(${1/T.k})`).style('display',f=>showC&&inReg(f)?null:'none');gk.selectAll('path').attr('transform',f=>f.cpp?`translate(${f.cpp[0]},${f.cpp[1]}) scale(${1/T.k})`:null).style('display',f=>f.cpp?null:'none');const z=T.k*proj.scale()/($('stage').clientWidth/5.4),rr=Math.min(5.5,Math.max(2,2.2*Math.sqrt(z)));gm.selectAll('circle').attr('r',rr/T.k).style('display',f=>f.a*T.k*T.k<60?null:'none');gr.selectAll('circle').attr('r',16/T.k)}
 
 function paint(){
   for(const g of [gs,gc,gl])g.selectAll('path').attr('class',f=>cls(f));
@@ -548,6 +558,13 @@ async function load(){
   const[topo,wt]=await Promise.all([get('countries.json'),get('water.json'),S.globe?loadLite():null]);
   if(S.globe){const v=GV[S.region]||GV.World;G.rot=[-v.c[0],-v.c[1],0];T=centred(v.k)}
   feats=topojson.feature(topo,topo.objects.countries).features;
+  // for drawing a moving globe: each shape's main part, centre and reach; the small islands; and the tiniest places
+  G.isles=[];
+  for(const f of feats){const ps=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;let gb=null,ga=-1;
+    for(const q of ps){const g={type:'Polygon',coordinates:q},a=d3.geoArea(g);if(a>ga){ga=a;gb=q}
+      if(a<4e-4){const b=d3.geoBounds(g);G.isles.push({g,c:d3.geoCentroid(g),r:d3.geoDistance(b[0],b[1])/2+.001})}}
+    f.best={type:'Polygon',coordinates:gb};f.gc=d3.geoCentroid(f.best);const b=d3.geoBounds(f);f.gr=Math.min(Math.PI,Math.max(d3.geoDistance(f.gc,b[0]),d3.geoDistance(f.gc,b[1]),d3.geoDistance(f.gc,[b[0][0],b[1][1]]),d3.geoDistance(f.gc,[b[1][0],b[0][1]])))+.01}
+  G.tiny=feats.filter(f=>f.properties.q&&d3.geoArea(f.best)<3e-5);
   for(const f of feats){f.properties.k='c';f.properties.R=[f.properties.r]}
   seas=topojson.feature(wt,wt.objects.seas).features;lakes=topojson.feature(wt,wt.objects.lakes).features;
   for(const f of [...seas,...lakes]){f.properties.q=1;f.properties.R=f.properties.r}
