@@ -280,15 +280,15 @@ function settle(){
   root.style('visibility',null);$('labels').style.visibility=null;$('spin').style.display='none';place();
 }
 // turn the globe to a point and zoom level (or jump there, for people who ask for less motion)
-function turnTo(c,k,ms=700){
+function turnTo(c,k,ms=700,then){
   if(G.anim)G.anim.stop();
   const r0=G.rot.slice(),r1=[-c[0],-c[1],0],k0=T.k;
   for(const i of [0,2]){while(r1[i]-r0[i]>180)r1[i]-=360;while(r1[i]-r0[i]<-180)r1[i]+=360}
   const lerp=d3.interpolate(r0,r1);
-  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(still||ms===0){G.rot=r1;svg.call(zoom.transform,centred(k));proj.rotate(G.rot);if(G.spinning)settle();else{project();paint();place()}return}
-  G.anim=d3.timer(el=>{const t=Math.min(1,el/ms),e=d3.easeCubicInOut(t);G.rot=lerp(e);svg.call(zoom.transform,centred(k0+(k-k0)*e));spin();
-    if(t>=1){G.anim.stop();G.anim=null;settle()}});
+  if(ms===0){G.rot=r1;svg.call(zoom.transform,centred(k));proj.rotate(G.rot);if(then)return then();if(G.spinning)settle();else{project();paint();place()}return}
+  // zoom changes by a constant factor per frame, so zooming in and out both look even
+  G.anim=d3.timer(el=>{const t=Math.min(1,el/ms),e=d3.easeCubicInOut(t);G.rot=lerp(e);svg.call(zoom.transform,centred(k0*Math.pow(k/k0,e)));spin();
+    if(t>=1){G.anim.stop();G.anim=null;if(then)then();else settle()}});
 }
 const regionView=()=>{const v=GV[S.region]||GV.World;turnTo(v.c,v.k)};
 function capMark(f){gk.selectAll('path').data(f&&f.cpp?[f]:[]).join('path').attr('class','star').attr('d',d3.symbol(d3.symbolStar,90)());sizeMarks()}
@@ -335,7 +335,10 @@ function next(){
   const ws=cand.map(f=>{const s=S.stats[skey(f)];return s?W8[s.b]:3});
   let r=Math.random()*d3.sum(ws),i=0;while(r>ws[i]&&i<ws.length-1){r-=ws[i];i++}
   S.t=cand[i];S.recent=[S.t.properties.n,...S.recent].slice(0,Math.min(6,pool.length-1));
-  if(S.globe){if(S.mode==='name'){S.opts=options(S.t);focus(S.t)}else if(G.auto){G.auto=false;regionView()}}
+  if(S.globe){if(S.mode==='name'){S.opts=options(S.t);const v=GV[S.region]||GV.World;
+    // as on the flat map: zoom out to the region first, then in on the next place
+    if(T.k>v.k*1.15)turnTo(v.c,v.k,550,()=>focus(S.t));else focus(S.t)}
+  else if(G.auto){G.auto=false;regionView()}}
   else{if(T.k>1.01)svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
   if(S.mode==='name'){S.opts=options(S.t);setTimeout(()=>focus(S.t),T.k>1.01?520:0)}}
   paint();card();
