@@ -162,7 +162,7 @@ const REG={
   'Asia':{rot:-90,box:[26,-11,146,55]},
   'North America':{rot:95,box:[-168,7,-53,72]},
   'South America':{rot:60,box:[-82,-56,-34,13]},
-  'Oceania':{rot:-165,box:[112,-48,188,2]},
+  'Oceania':{rot:-172,box:[112,-48,232,2]},
   'Arctic':{pole:1},
   'Antarctic':{pole:-1}
 };
@@ -260,7 +260,7 @@ const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{
 svg.call(zoom).on('dblclick.zoom',null);
 bg.on('click',e=>pick(null,e));
 // the theme's colours as the browser resolves them (a canvas can't read light-dark() values directly)
-function colours(){const e=document.createElement('i');e.style.display='none';document.body.append(e);const v=n=>{e.style.color=`var(${n})`;return getComputedStyle(e).color};const c={sea:v('--sea'),land:v('--land'),edge:v('--edge'),acc:v('--acc')};e.remove();return c}
+function colours(){const e=document.createElement('i');e.style.display='none';document.body.append(e);const v=n=>{e.style.color=`var(${n})`;return getComputedStyle(e).color};const c={sea:v('--sea'),land:v('--land'),edge:v('--edge'),acc:v('--acc'),ok:v('--ok'),ink:v('--ink')};e.remove();return c}
 function drawSpin(){
   const cv=$('spin'),el=$('stage'),w=el.clientWidth,h=el.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
@@ -268,11 +268,22 @@ function drawSpin(){
   const p=d3.geoOrthographic().clipAngle(90).rotate(G.rot).translate([w/2,h/2]).scale(proj.scale()*T.k),gp=d3.geoPath(p,ctx),c=G.col||(G.col=colours());
   ctx.beginPath();gp({type:'Sphere'});ctx.fillStyle=c.sea;ctx.fill();
   if(G.lite){ctx.beginPath();gp(G.lite.land);ctx.fillStyle=c.land;ctx.fill();ctx.beginPath();gp(G.lite.borders);ctx.strokeStyle=c.edge;ctx.lineWidth=.6;ctx.stroke()}
-  // the place in question stays visible in full detail while the globe moves (the outline leaves out small islands)
-  const hl=S.mode==='name'&&!S.done&&S.t?fam(S.t):S.mode==='explore'&&S.picked?[S.picked]:null;
-  if(hl){ctx.beginPath();for(const g of hl)gp(g);ctx.fillStyle=c.acc;ctx.fill();
-    const f=hl[0],pt=f.gc||f.g,ctr=p.invert([w/2,h/2]);
-    if(pt&&ctr&&d3.geoDistance(pt,ctr)<Math.PI/2&&gp.area(f.best||f)<150){const[x,y]=p(pt);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.strokeStyle=c.acc;ctx.lineWidth=2;ctx.stroke()}}
+  // highlighted places stay visible in full detail while the globe moves (the outline leaves out small islands):
+  // the place in question, the selected place in Explore, and the right and wrong answers after a question
+  const ctr=p.invert([w/2,h/2]),front=pt=>pt&&ctr&&d3.geoDistance(pt,ctr)<Math.PI/2,bad='#ff9f8a';
+  const draw=(fs,col,ringIt)=>{ctx.beginPath();for(const g of fs)gp(g);ctx.fillStyle=col;ctx.fill();
+    const f=fs[0],pt=f.gc||f.g;
+    if(front(pt)&&gp.area(f.best||f)<150){const[x,y]=p(pt);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();if(ringIt){ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke()}}};
+  if(S.mode==='name'&&!S.done&&S.t)draw(fam(S.t),c.acc,true);
+  else if(S.mode==='explore'&&S.picked)draw([S.picked],c.acc,false);
+  if(S.mark)for(const[n,k]of Object.entries(S.mark)){const f=quiz.find(q=>q.properties.n===n);if(f)draw(k==='hit'?fam(f):[f],k==='hit'?c.ok:bad,false)}
+  // and their labels
+  ctx.font='600 14px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const l of labels){const pt=l.cap?l.f.properties.cp:(l.f.gc||l.f.g);if(!front(pt))continue;
+    const[x,y]=p(pt),tw=ctx.measureText(l.t).width+18,bh=26,by=l.cap?y+6:y-bh-6;
+    ctx.fillStyle=l.c==='ok'?c.ok:l.c==='bad'?bad:l.c==='cap'?'#fff':'rgba(7,25,42,.93)';
+    ctx.beginPath();ctx.roundRect(x-tw/2,by,tw,bh,8);ctx.fill();
+    ctx.fillStyle=l.c==='ok'?'#06261a':l.c==='bad'?'#3a0d04':l.c==='cap'?'#14202b':c.ink;ctx.fillText(l.t,x,by+bh/2+1)}
 }
 function spin(){
   proj.rotate(G.rot);
@@ -330,6 +341,22 @@ function focus(f,ms=650){
   const m=proj.scale()*8*Math.PI/180,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.3*Math.min(w/bw,h/bh)));
   const[cx,cy]=f.c;
+  svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+}
+
+// after a wrong answer: frame both the right place and the one chosen, so both highlights are in view
+function showBoth(t,f,ms=650){
+  const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
+  if(S.globe){
+    const a=t.gc||t.g,b=f.gc||f.g,d=d3.geoDistance(a,b),mid=d3.geoInterpolate(a,b)(.5);
+    G.auto=true;turnTo(mid,Math.max(1,Math.min(60,1.25/Math.max(d,8*Math.PI/180))),ms);return;
+  }
+  // flat map: the two places' main shapes, together, with the same 8-degree minimum as focus()
+  const m=proj.scale()*8*Math.PI/180,bb=[t.bb,f.bb];
+  let x0=Math.min(...bb.map(q=>q[0][0])),y0=Math.min(...bb.map(q=>q[0][1])),x1=Math.max(...bb.map(q=>q[1][0])),y1=Math.max(...bb.map(q=>q[1][1]));
+  if(!isFinite(x0+x1+y0+y1)){focus(t,ms);return}
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
+  const k=Math.max(1,Math.min(40,.6*Math.min(w/bw,h/bh)));  // room around them for the labels
   svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
 
@@ -396,7 +423,7 @@ function grade(ok,f){
   S.mark={[n]:'hit'};
   if(!ok&&f)S.mark[f.properties.n]='bad';
   labels=[];
-  label(t,'ok');if(!ok&&f)label(f,'bad');if(S.mode==='find'&&!ok)focus(t);
+  label(t,'ok');if(!ok&&f)label(f,'bad');if(!ok){if(f&&f!==t&&f.properties.k===t.properties.k)showBoth(t,f);else if(S.mode==='find')focus(t)}
   ring(null);if(capQ(t))showCap(t);paint();card(ok,f);stats();
   if(ok)S.timer=setTimeout(()=>{if(S.done)next()},S.mode==='find'?1100:1300);
 }
