@@ -241,7 +241,7 @@ for (const f of fc.features) {
   if (PART_OF[p.n]) p.pa = PART_OF[p.n];
 }
 
-const fcLite = JSON.parse(JSON.stringify(fc)), fcMid = JSON.parse(JSON.stringify(fc));  // topology() rewrites its input, so keep copies
+const fcLite = JSON.parse(JSON.stringify(fc));  // topology() rewrites its input, so keep a copy for the light outline
 const nt = topology({countries: fc}, 1e6);
 const p = presimplify(nt);
 // keep every point of small islands, so tiny places keep their outline instead of collapsing to a dot
@@ -262,17 +262,6 @@ fs.writeFileSync(path.join(__dirname, '..', 'countries.json'), JSON.stringify(ou
   fs.writeFileSync(path.join(__dirname, '..', 'lite.json'), JSON.stringify(lite));
 }
 
-// A medium-detail version, drawn while a zoomed-in globe moves: about 15% of the points, but small islands kept whole
-{
-  const pm = presimplify(topology({countries: fcMid}, 1e5));
-  for (const arc of pm.arcs) {
-    const xs = arc.map(q => q[0]), ys = arc.map(q => q[1]);
-    if (Math.max(...xs) - Math.min(...xs) < 1 && Math.max(...ys) - Math.min(...ys) < 1) for (const q of arc) q[2] = Infinity;
-  }
-  const mid = quantize(simplify(pm, quantile(pm, 0.15)), 1e5);
-  for (const g of mid.objects.countries.geometries) g.properties = {};
-  fs.writeFileSync(path.join(__dirname, '..', 'mid.json'), JSON.stringify(mid));
-}
 
 const q = fc.features.filter(f => f.properties.q);
 console.log('quiz', q.length, 'of which with status', q.filter(f => f.properties.st).length, '| not quizzed:', miss.join(', '));
