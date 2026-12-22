@@ -384,6 +384,9 @@ function next(){
   if(S.globe){if(S.mode==='name'){S.opts=options(S.t);const v=GV[S.region]||GV.World;
     // as on the flat map: zoom out to the region first, then in on the next place
     if(T.k>v.k*1.15)turnTo(v.c,v.k,550,()=>focus(S.t));else focus(S.t)}
+  // Find it, as on the flat map: every new question starts from the region view, however you turned or zoomed the globe
+  else if(S.mode==='find'){G.auto=false;const v=GV[S.region]||GV.World,c=proj.invert(proj.translate());
+    if(!c||d3.geoDistance(c,v.c)>.01||Math.abs(T.k-v.k)>.02||Math.abs(G.rot[2]||0)>1)regionView()}
   else if(G.auto){G.auto=false;regionView()}}
   else{if(T.k>1.01)svg.transition().duration(500).call(zoom.transform,d3.zoomIdentity);
   if(S.mode==='name'){S.opts=options(S.t);setTimeout(()=>focus(S.t),T.k>1.01?520:0)}}
