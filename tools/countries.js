@@ -169,6 +169,9 @@ for (const id of ['798', '292', '581']) {
   const f = feature(t10, t10.objects.countries).features.find(f => f.id === id);
   f.properties = props(by[id]);
   if (id === '581') Object.assign(f.properties, {n: 'US Minor Outlying Islands', r: 'Oceania', s: 'Polynesia'});
+  // leave out Navassa Island (uninhabited, claimed by Haiti): the only one of these islands in the Caribbean
+  if (id === '581' && f.geometry.type === 'MultiPolygon')
+    f.geometry.coordinates = f.geometry.coordinates.filter(poly => !(poly[0][0][0] > -90 && poly[0][0][0] < -60));
   fc.features.push(f);
 }
 

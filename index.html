@@ -475,6 +475,21 @@ function holdStep(now){
   hold.raf=requestAnimationFrame(holdStep);
 }
 $('map').addEventListener('pointerdown',holdStart);
+// globe: twist two fingers to turn the map about the screen centre (after a small dead zone, so a pinch doesn't turn it)
+const tw={p:new Map(),a0:null,on:false,last:0};
+const twAng=()=>{const [a,b]=[...tw.p.values()];return Math.atan2(b.y-a.y,b.x-a.x)};
+$('map').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;tw.p.set(e.pointerId,{x:e.clientX,y:e.clientY});if(tw.p.size===2){tw.a0=tw.last=twAng();tw.on=false}});
+addEventListener('pointermove',e=>{
+  if(!tw.p.has(e.pointerId))return;tw.p.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(tw.p.size!==2||!S.globe||tw.a0==null)return;
+  const a=twAng(),d=x=>Math.atan2(Math.sin(x),Math.cos(x));
+  if(!tw.on){if(Math.abs(d(a-tw.a0))<0.17)return;tw.on=true;tw.last=a}
+  const da=-d(a-tw.last)*180/Math.PI;tw.last=a;
+  if(G.anim){G.anim.stop();G.anim=null}
+  G.rot=Q.to(Q.mul(Q.from([0,0,da]),Q.from(G.rot)));G.auto=false;spin();
+},true);
+const twEnd=e=>{if(!tw.p.delete(e.pointerId))return;if(tw.p.size<2){const was=tw.on;tw.a0=null;tw.on=false;if(was&&S.globe&&G.spinning&&!tw.p.size)settle()}};
+addEventListener('pointerup',twEnd,true);addEventListener('pointercancel',twEnd,true);
 addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>(hold.active?30:10))holdStop()},true);
 addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)holdStop()},true);
 addEventListener('pointercancel',()=>holdStop(),true);
