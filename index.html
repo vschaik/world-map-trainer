@@ -67,8 +67,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 #map path.land{pointer-events:none}
 #map path.c.dim{fill:var(--off);stroke:#ffffff22}
 #map circle.land{display:none}
-#map path.flash,#map circle.flash{animation:flash .8s ease-in-out 3}
-@keyframes flash{0%,100%{fill:var(--land)}40%,60%{fill:#f0a020}}
+#map .flashov{pointer-events:none}
 #map path.sel{fill:#ffd27a}
 #map path.sea{fill:transparent;stroke:none;pointer-events:none;fill-opacity:.75}
 #map path.sea.on{stroke:#ffffff59;stroke-width:.8px;stroke-dasharray:3 3;pointer-events:all}
@@ -148,7 +147,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 #reset{margin-top:18px;background:none;color:var(--dim);text-decoration:underline;padding:0}
 </style>
 <section id="prog" class="wrap">
-  <div><h2 id="barsh">How well you know each region</h2><p>A place counts as learned after three correct answers in a row.</p><div id="bars"></div></div>
+  <div><h2 id="barsh">How well you know each region</h2><p>A place counts as learned after three correct answers in a row.</p><div id="bars"></div><p id="ver" style="opacity:.5;font-size:12px;margin-top:14px"></p></div>
   <div><h2>Needs work</h2><p>Your most-missed places come up more often. Tap one to see where it is.</p><div id="trouble"></div><button id="reset">Reset my progress</button></div>
 </section>
 <footer class="wrap" style="padding-bottom:28px;font-size:13px;color:var(--dim)">Map data: <a style="color:inherit" href="https://www.naturalearthdata.com/">Natural Earth</a>. Country names, regions and capitals: <a style="color:inherit" href="https://github.com/mledoze/countries">mledoze/countries</a> (ODbL). Your progress is stored only on this device.</footer>
@@ -192,7 +191,7 @@ const Q={
   mul([a1,b1,c1,d1],[a2,b2,c2,d2]){return [a1*a2-b1*b2-c1*c2-d1*d2,a1*b2+b1*a2+c1*d2-d1*c2,a1*c2-b1*d2+c1*a2+d1*b2,a1*d2+b1*c2-c1*b2+d1*a2]}
 };
 let lastZ=null;
-const svg=d3.select('#map'),root=svg.append('g'),gsph=root.append('path').attr('class','sphere'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gcap=root.append('g'),gr=root.append('g'),gk=root.append('g');
+const svg=d3.select('#map'),root=svg.append('g'),gsph=root.append('path').attr('class','sphere'),gs=root.append('g'),gc=root.append('g'),gl=root.append('g'),gm=root.append('g'),gcap=root.append('g'),gr=root.append('g'),gk=root.append('g'),gfl=root.insert('g',()=>gcap.node());
 let seas=[],lakes=[];
 const KIND={c:{one:'country',q:'Which country is this?',all:'All countries',none:'countries'},s:{one:'sea',q:'Which body of water is this?',all:'All seas & gulfs',none:'seas'},l:{one:'lake',q:'Which lake is this?',all:'All lakes',none:'lakes'},m:{one:'place',q:'',all:'All',none:'places'}};
 const catOk=f=>S.cat==='m'||f.properties.k===S.cat;
@@ -286,7 +285,7 @@ function drawSpin(){
   const draw=(fs,col,ringIt)=>{ctx.beginPath();for(const g of fs)gp(g);ctx.fillStyle=col;ctx.fill();
     const f=fs[0],pt=f.gc||f.g;
     if(front(pt)&&gp.area(f.best||f)<150){const[x,y]=p(pt);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();if(ringIt){ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke()}}};
-  if(S.flash){const ph=((performance.now()-S.flash.t0)%800)/800;if(ph>.2&&ph<.8)draw(S.flash.fs,"#f0a020",false)}
+  if(S.flash&&(performance.now()-S.flash.t0)%800<480){draw(S.flash.fs,"#f0a020",false)}
   if(S.mode==='name'&&!S.done&&S.t)draw(fam(S.t),c.acc,true);
   else if(S.mode==='explore'&&S.picked)draw([S.picked],c.acc,false);
   if(S.mark)for(const[n,k]of Object.entries(S.mark)){const f=quiz.find(q=>q.properties.n===n);if(f)draw(k==='hit'?fam(f):[f],k==='hit'?c.ok:bad,false)}
@@ -330,8 +329,7 @@ function paint(){
   gm.selectAll('circle').attr('class',f=>cls(f));
   sizeMarks();
 }
-function cls(f){const c=cls0(f);return S.flash&&S.flash.fs.includes(f)?c+' flash':c}
-function cls0(f){
+function cls(f){
   const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
   if(p.pa&&S.t&&p.pa===S.t.properties.n&&!(S.mark&&S.mark[n])){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
   // places not being asked (Antarctica, hidden territories) still dim outside the selected region, like countries
@@ -561,14 +559,19 @@ function card(ok,f){
 // blink the places in a hint three times (on the moving globe too)
 function flash(ns){
   if(S.globe&&G.spinning&&!G.anim&&!(hold&&hold.active)&&!tw.p.size)settle();   // never leave the globe stuck in its moving state
-  clearTimeout(S.flashT);gc.selectAll('path').classed('flash',false);gm.selectAll('circle').classed('flash',false);
-  svg.node().getBoundingClientRect();   // restart the animation if it is already running
-  gc.selectAll('path').filter(f=>ns.includes(f)).classed('flash',true);
-  gm.selectAll('circle').filter(f=>ns.includes(f)).classed('flash',true);
-  S.flash={fs:ns,t0:performance.now()};
-  if(S.globe)(function loop(){if(!S.flash)return;if(G.spinning)drawSpin();requestAnimationFrame(loop)})();
-  S.flashT=setTimeout(()=>{S.flash=null;gc.selectAll('path').classed('flash',false);gm.selectAll('circle').classed('flash',false);if(G.spinning)drawSpin()},2400);
+  clearInterval(S.flashT);S.flash={fs:ns,t0:performance.now()};
+  // copies of the shapes on a layer of their own, with the colour set directly (not through CSS), switched on and off
+  const tick=()=>{
+    const el=performance.now()-S.flash.t0;
+    if(el>2400){clearInterval(S.flashT);S.flash=null;gfl.selectAll('*').remove();if(G.spinning)drawSpin();return}
+    const on=el%800<480;
+    gfl.selectAll('path').data(gc.selectAll('path').filter(f=>ns.includes(f)).nodes()).join('path').attr('class','flashov').attr('d',n=>n.getAttribute('d')).style('fill','#f0a020').style('stroke','#7a4a00').style('stroke-width','.6px').style('opacity',on?1:0);
+    gfl.selectAll('circle').data(gm.selectAll('circle').filter(f=>ns.includes(f)).nodes().filter(n=>getComputedStyle(n).display!=='none')).join('circle').attr('class','flashov').attr('cx',n=>n.getAttribute('cx')).attr('cy',n=>n.getAttribute('cy')).attr('r',n=>n.getAttribute('r')).style('fill','#f0a020').style('stroke','#7a4a00').style('opacity',on?1:0);
+    if(G.spinning)drawSpin();
+  };
+  tick();S.flashT=setInterval(tick,60);
 }
+try{caches.keys().then(k=>{const v=k.filter(n=>n.startsWith('map-trainer-v')).map(n=>+n.slice(13)).sort((a,b)=>b-a)[0];if(v)$('ver').textContent='Version '+v})}catch(e){}
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='nx'){clearTimeout(S.timer);next()}
