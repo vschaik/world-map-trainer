@@ -260,7 +260,12 @@ fs.writeFileSync(path.join(__dirname, '..', 'countries.json'), JSON.stringify(ou
   const {filter, filterWeight} = require('topojson-simplify');
   const pl = presimplify(topology({countries: fcLite}, 1e5));
   const minW = quantile(pl, 0.08);  // keep about 8% of points
-  const lite = quantize(filter(simplify(pl, minW), filterWeight(pl, minW * 40)), 1e4);
+  // drop tiny islands, but never a country that borders another (Belgium, Moldova): a hole would show through the land
+  const uses = new Map(), arcsOf = g => g.type === 'Polygon' ? g.arcs : g.type === 'MultiPolygon' ? g.arcs.flat() : [];
+  for (const g of pl.objects.countries.geometries) for (const ring of arcsOf(g)) for (const i of ring) { const k = i < 0 ? ~i : i; uses.set(k, (uses.get(k) || 0) + 1); }
+  const small = filterWeight(pl, minW * 40);
+  const keep = (ring, interior) => ring.some(i => uses.get(i < 0 ? ~i : i) > 1) || small(ring, interior);
+  const lite = quantize(filter(simplify(pl, minW), keep), 1e4);
   for (const g of lite.objects.countries.geometries) g.properties = {};
   fs.writeFileSync(path.join(__dirname, '..', 'lite.json'), JSON.stringify(lite));
 }
