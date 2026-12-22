@@ -440,12 +440,12 @@ function near(e,t){
 }
 
 // one tap answers (or selects); two quick taps in the same spot zoom in there instead.
-// A single tap waits briefly (260 ms) to see whether a second one follows.
+// A single tap waits briefly (350 ms) to see whether a second one follows.
 let pendingTap=null;
 function tap(f,e){
   if(pendingTap&&Math.hypot(e.clientX-pendingTap.x,e.clientY-pendingTap.y)<35){clearTimeout(pendingTap.t);pendingTap=null;zoomAt(e);return}
   if(pendingTap){clearTimeout(pendingTap.t);const p=pendingTap;pendingTap=null;pick(p.f,p.e)}
-  pendingTap={x:e.clientX,y:e.clientY,f,e,t:setTimeout(()=>{const p=pendingTap;pendingTap=null;if(p)pick(p.f,p.e)},260)};
+  pendingTap={x:e.clientX,y:e.clientY,f,e,t:setTimeout(()=>{const p=pendingTap;pendingTap=null;if(p)pick(p.f,p.e)},350)};
 }
 function zoomAt(e){
   if(S.globe){const ll=proj.invert(d3.pointer(e,root.node()));if(ll&&isFinite(ll[0])){G.auto=false;turnTo(ll,Math.min(200,T.k*2.5),350)}return}
