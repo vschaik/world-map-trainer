@@ -253,7 +253,7 @@ const centred=k=>{const el=$('stage'),w=el.clientWidth/2,h=el.clientHeight/2;ret
 const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{
   if(!S.globe){T=e.transform;root.attr('transform',T);sizeMarks();place();return}
   const t=e.transform,src=e.sourceEvent;
-  if(src&&hold&&hold.active&&/move/.test(src.type))return;
+  if(src&&hold&&hold.active&&!hold.own&&/move/.test(src.type))return;
   if(src&&lastZ&&Math.abs(t.k-lastZ.k)<1e-9&&/move/.test(src.type)){
     const s=180/Math.PI/(proj.scale()*t.k);
     G.rot=Q.to(Q.mul(Q.from([(t.x-lastZ.x)*s,-(t.y-lastZ.y)*s,0]),Q.from(G.rot)));G.auto=false;spin();
@@ -448,7 +448,7 @@ function holdStart(e){
   if(e.pointerType==='mouse'&&e.button!==0)return;
   holdUsed=false;
   hold={id:e.pointerId,x:e.clientX,y:e.clientY,active:false,raf:0,last:0,
-    t:setTimeout(()=>{if(!hold)return;if(S.globe){if(G.anim){G.anim.stop();G.anim=null}const r=$('map').getBoundingClientRect(),ll=proj.invert(T.invert([hold.x-r.left,hold.y-r.top]));if(!ll||d3.geoDistance(ll,[-G.rot[0],-G.rot[1]])>1.5){hold=null;return}hold.ll=ll}hold.active=true;holdUsed=true;hold.last=performance.now();hold.raf=requestAnimationFrame(holdStep)},380)};
+    t:setTimeout(()=>{if(!hold)return;if(S.globe){if(G.anim){G.anim.stop();G.anim=null}const r=$('map').getBoundingClientRect(),ll=proj.invert(T.invert([hold.x-r.left,hold.y-r.top]));if(!ll||d3.geoDistance(ll,[-G.rot[0],-G.rot[1]])>1.5){hold=null;return}hold.ll=ll}hold.active=true;holdUsed=true;hold.last=hold.t0=performance.now();hold.raf=requestAnimationFrame(holdStep)},380)};
 }
 function holdStop(){
   if(!hold)return;clearTimeout(hold.t);cancelAnimationFrame(hold.raf);const was=hold.active;hold=null;
@@ -456,13 +456,15 @@ function holdStop(){
 }
 function holdStep(now){
   if(!hold||!hold.active)return;
-  const dt=Math.min(50,now-hold.last),f=Math.pow(2.2,dt/1000);hold.last=now;   // about 2.2x per second
+  const dt=Math.min(50,now-hold.last),el=(now-hold.t0)/1000;hold.last=now;
+  // starts at 3x per second and speeds up to 12x per second, so the world to a small island takes about 2 s
+  const f=Math.exp(Math.min(2.5,1.1+1.2*el)*dt/1000);
   const r=$('map').getBoundingClientRect(),px=hold.x-r.left,py=hold.y-r.top;
   if(S.globe){
     const k1=Math.min(200,T.k*f);
     if(k1>T.k*1.0001){
       // zoom about the centre, then turn the globe so the spot first pressed stays under the finger
-      svg.call(zoom.transform,centred(k1));G.auto=false;
+      hold.own=true;svg.call(zoom.transform,centred(k1));hold.own=false;G.auto=false;
       for(let i=0;i<2;i++){
         proj.rotate(G.rot);const p=T.apply(proj(hold.ll)),s=180/Math.PI/(proj.scale()*k1);
         G.rot=Q.to(Q.mul(Q.from([-(p[0]-px)*s,(p[1]-py)*s,0]),Q.from(G.rot)));
@@ -473,7 +475,7 @@ function holdStep(now){
   hold.raf=requestAnimationFrame(holdStep);
 }
 $('map').addEventListener('pointerdown',holdStart);
-addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)holdStop()},true);
+addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>(hold.active?30:10))holdStop()},true);
 addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)holdStop()},true);
 addEventListener('pointercancel',()=>holdStop(),true);
 function pick(f,e){
