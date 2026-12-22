@@ -330,7 +330,8 @@ function paint(){
   gm.selectAll('circle').attr('class',f=>cls(f));
   sizeMarks();
 }
-function cls(f){
+function cls(f){const c=cls0(f);return S.flash&&S.flash.fs.includes(f)?c+' flash':c}
+function cls0(f){
   const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
   if(p.pa&&S.t&&p.pa===S.t.properties.n&&!(S.mark&&S.mark[n])){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
   // places not being asked (Antarctica, hidden territories) still dim outside the selected region, like countries
@@ -491,7 +492,11 @@ addEventListener('pointermove',e=>{
   G.rot=Q.to(Q.mul(Q.from([0,0,da]),Q.from(G.rot)));G.auto=false;spin();
 },true);
 const twEnd=e=>{if(!tw.p.delete(e.pointerId))return;if(tw.p.size<2){const was=tw.on;tw.a0=null;tw.on=false;if(was&&S.globe&&G.spinning&&!tw.p.size)settle()}};
-addEventListener('pointerup',twEnd,true);addEventListener('pointercancel',twEnd,true);
+addEventListener('pointerup',twEnd,true);
+let fingers=0;
+$('map').addEventListener('pointerdown',()=>fingers++);
+addEventListener('pointerup',()=>{fingers=Math.max(0,fingers-1);setTimeout(()=>{if(!fingers&&S.globe&&G.spinning&&!G.anim&&!hold&&!tw.p.size)settle()},250)},true);
+addEventListener('pointercancel',()=>{fingers=Math.max(0,fingers-1)},true);addEventListener('pointercancel',twEnd,true);
 addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>(hold.active?30:10))holdStop()},true);
 addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)holdStop()},true);
 addEventListener('pointercancel',()=>holdStop(),true);
@@ -555,11 +560,13 @@ function card(ok,f){
 
 // blink the places in a hint three times (on the moving globe too)
 function flash(ns){
+  if(S.globe&&G.spinning&&!G.anim&&!(hold&&hold.active)&&!tw.p.size)settle();   // never leave the globe stuck in its moving state
   clearTimeout(S.flashT);gc.selectAll('path').classed('flash',false);gm.selectAll('circle').classed('flash',false);
   svg.node().getBoundingClientRect();   // restart the animation if it is already running
   gc.selectAll('path').filter(f=>ns.includes(f)).classed('flash',true);
   gm.selectAll('circle').filter(f=>ns.includes(f)).classed('flash',true);
   S.flash={fs:ns,t0:performance.now()};
+  if(S.globe)(function loop(){if(!S.flash)return;if(G.spinning)drawSpin();requestAnimationFrame(loop)})();
   S.flashT=setTimeout(()=>{S.flash=null;gc.selectAll('path').classed('flash',false);gm.selectAll('circle').classed('flash',false);if(G.spinning)drawSpin()},2400);
 }
 $('card').addEventListener('click',e=>{
