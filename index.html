@@ -87,7 +87,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 .lab.cap{transform:translate(-50%,45%);background:#fff;color:#14202b;font-weight:500;font-size:13px}
 #map .star{fill:#fff;stroke:#14202b;stroke-width:1.2px;vector-effect:non-scaling-stroke}
 #map .cstar{fill:#fff;stroke:#14202b;stroke-width:.8px;vector-effect:non-scaling-stroke;pointer-events:none}.lab.bad{background:#ff9f8a;color:#3a0d04}
-.zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+.zoom{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:40px;min-height:40px;padding:0;background:#07192acc;font-size:20px}
 .zoom button[hidden]{display:none}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
@@ -406,28 +406,48 @@ function options(t){
 }
 
 // the small place closest to a tap, if one lies within about a fingertip (22 px)
+// the small place closest to a tap, within about a fingertip (26 px), and how far away it is
 function nearest(e){
   if(!e)return null;
-  const[x,y]=d3.pointer(e,root.node());let best=null,bd=22;
+  const[x,y]=d3.pointer(e,root.node());let best=null,bd=26;
   for(const g of quiz){
     if(!inReg(g)||g.a*T.k*T.k>=900)continue;
     for(const[[x0,y0],[x1,y1]]of g.pb){const d=Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k;if(d<bd){bd=d;best=g}}
   }
-  return best;
+  return best&&{g:best,d:bd};
+}
+// places drawn as a dot (too small to tap as a shape): the dot nearest a tap, measured to its centre
+const isDot=g=>g&&g.a*T.k*T.k<60&&isFinite(g.c[0]);
+function nearestDot(e){
+  if(!e)return null;
+  const[x,y]=d3.pointer(e,root.node());let best=null,bd=16;
+  for(const g of quiz){if(!isDot(g)||!inReg(g))continue;const d=Math.hypot(g.c[0]-x,g.c[1]-y)*T.k;if(d<bd){bd=d;best=g}}
+  return best&&{g:best,d:bd};
+}
+// a tap within 16 px of a dot picks that place, even when the finger lands on a bigger neighbour,
+// a tap on empty sea picks the nearest small place within 26 px
+function tapped(f,e){
+  const ok=f&&isQ(f)&&catOk(f)&&inReg(f),dot=nearestDot(e);
+  // ...unless the tap is nearer the middle of the country it landed on (Switzerland's middle stays Switzerland)
+  if(dot&&!isDot(f)){if(!ok)return dot.g;const[x,y]=d3.pointer(e,root.node());if(dot.d<Math.hypot(f.c[0]-x,f.c[1]-y)*T.k)return dot.g}
+  if(ok)return f;
+  const n=nearest(e);return n&&n.g;
 }
 function near(e,t){
   if(!e)return false;
   const[x,y]=d3.pointer(e,root.node());
   // small places (and small parts of a country, such as the Canary Islands for Spain) accept taps just beside them
-  return fam(t).some(g=>g.a*T.k*T.k<900&&g.pb.some(([[x0,y0],[x1,y1]])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k<14));
+  return fam(t).some(g=>g.a*T.k*T.k<900&&g.pb.some(([[x0,y0],[x1,y1]])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k<20));
 }
 
 function pick(f,e){
-  if(S.mode==='explore'){if(!f||!isQ(f)||!catOk(f)||!inReg(f))f=nearest(e);if(!f)return;S.picked=f;labels=[];capMark(null);label(f);if(f.properties.k==='c')showCap(f);paint();card();return}
+  if(S.mode==='explore'){f=tapped(f,e);if(!f)return;S.picked=f;labels=[];capMark(null);label(f);if(f.properties.k==='c')showCap(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
   const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&fam(S.t).some(g=>d3.geoContains(g,ll))})();
   if(f&&(!isQ(f)||!catOk(f))&&!near(e,S.t)&&!inside)return;
+  // the benefit of the doubt: a tap that fits the place asked for counts, before small neighbours are considered
   const ok=f===S.t||near(e,S.t)||inside;
+  if(!ok)f=tapped(f,e)||f;
   if(!ok&&!f)return;
   grade(ok,f);
 }
