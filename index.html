@@ -57,7 +57,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 </header>
 
 <style>
-#stage{position:relative;height:clamp(260px,min(calc(100svh - 340px),80vw),680px);background:var(--sea);overflow:hidden;touch-action:none}
+#stage{position:relative;height:clamp(260px,min(calc(100svh - 340px),80vw),680px);background:var(--sea);overflow:hidden;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #stage.globe{background:#061523;height:clamp(300px,min(calc(100svh - 330px),96vw),680px)}
 #map path.sphere{fill:var(--sea);stroke:#ffffff26;stroke-width:1px;pointer-events:none}
 #spin{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
@@ -253,6 +253,7 @@ const centred=k=>{const el=$('stage'),w=el.clientWidth/2,h=el.clientHeight/2;ret
 const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{
   if(!S.globe){T=e.transform;root.attr('transform',T);sizeMarks();place();return}
   const t=e.transform,src=e.sourceEvent;
+  if(src&&hold&&hold.active&&/move/.test(src.type))return;
   if(src&&lastZ&&Math.abs(t.k-lastZ.k)<1e-9&&/move/.test(src.type)){
     const s=180/Math.PI/(proj.scale()*t.k);
     G.rot=Q.to(Q.mul(Q.from([(t.x-lastZ.x)*s,-(t.y-lastZ.y)*s,0]),Q.from(G.rot)));G.auto=false;spin();
@@ -439,18 +440,42 @@ function near(e,t){
   return fam(t).some(g=>g.a*T.k*T.k<900&&g.pb.some(([[x0,y0],[x1,y1]])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))*T.k<20));
 }
 
-// one tap answers (or selects); two quick taps in the same spot zoom in there instead.
-// A single tap waits briefly (350 ms) to see whether a second one follows.
-let pendingTap=null;
-function tap(f,e){
-  if(pendingTap&&Math.hypot(e.clientX-pendingTap.x,e.clientY-pendingTap.y)<35){clearTimeout(pendingTap.t);pendingTap=null;zoomAt(e);return}
-  if(pendingTap){clearTimeout(pendingTap.t);const p=pendingTap;pendingTap=null;pick(p.f,p.e)}
-  pendingTap={x:e.clientX,y:e.clientY,f,e,t:setTimeout(()=>{const p=pendingTap;pendingTap=null;if(p)pick(p.f,p.e)},350)};
+// a tap answers (or selects) straight away; press and hold zooms in towards the finger until it lifts
+let hold=null,holdUsed=false;
+function tap(f,e){if(holdUsed){holdUsed=false;return}pick(f,e)}
+function holdStart(e){
+  if(hold){holdStop();return}  // a second finger: that's a pinch
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  holdUsed=false;
+  hold={id:e.pointerId,x:e.clientX,y:e.clientY,active:false,raf:0,last:0,
+    t:setTimeout(()=>{if(!hold)return;if(S.globe){if(G.anim){G.anim.stop();G.anim=null}const r=$('map').getBoundingClientRect(),ll=proj.invert(T.invert([hold.x-r.left,hold.y-r.top]));if(!ll||d3.geoDistance(ll,[-G.rot[0],-G.rot[1]])>1.5){hold=null;return}hold.ll=ll}hold.active=true;holdUsed=true;hold.last=performance.now();hold.raf=requestAnimationFrame(holdStep)},380)};
 }
-function zoomAt(e){
-  if(S.globe){const ll=proj.invert(d3.pointer(e,root.node()));if(ll&&isFinite(ll[0])){G.auto=false;turnTo(ll,Math.min(200,T.k*2.5),350)}return}
-  svg.transition().duration(300).call(zoom.scaleBy,2.5,d3.pointer(e,svg.node()));
+function holdStop(){
+  if(!hold)return;clearTimeout(hold.t);cancelAnimationFrame(hold.raf);const was=hold.active;hold=null;
+  if(was&&S.globe){lastZ=d3.zoomTransform(svg.node());if(G.spinning)settle()}
 }
+function holdStep(now){
+  if(!hold||!hold.active)return;
+  const dt=Math.min(50,now-hold.last),f=Math.pow(2.2,dt/1000);hold.last=now;   // about 2.2x per second
+  const r=$('map').getBoundingClientRect(),px=hold.x-r.left,py=hold.y-r.top;
+  if(S.globe){
+    const k1=Math.min(200,T.k*f);
+    if(k1>T.k*1.0001){
+      // zoom about the centre, then turn the globe so the spot first pressed stays under the finger
+      svg.call(zoom.transform,centred(k1));G.auto=false;
+      for(let i=0;i<2;i++){
+        proj.rotate(G.rot);const p=T.apply(proj(hold.ll)),s=180/Math.PI/(proj.scale()*k1);
+        G.rot=Q.to(Q.mul(Q.from([-(p[0]-px)*s,(p[1]-py)*s,0]),Q.from(G.rot)));
+      }
+      spin();
+    }
+  } else svg.call(zoom.scaleBy,f,[px,py]);
+  hold.raf=requestAnimationFrame(holdStep);
+}
+$('map').addEventListener('pointerdown',holdStart);
+addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)holdStop()},true);
+addEventListener('pointerup',e=>{if(hold&&e.pointerId===hold.id)holdStop()},true);
+addEventListener('pointercancel',()=>holdStop(),true);
 function pick(f,e){
   if(S.mode==='explore'){f=tapped(f,e);if(!f)return;S.picked=f;labels=[];capMark(null);label(f);if(f.properties.k==='c')showCap(f);paint();card();return}
   if(S.mode!=='find'||S.done||!S.t)return;
@@ -480,7 +505,7 @@ function card(ok,f){
   const t=S.t,p=t&&t.properties,c=$('card');
   if(S.mode==='explore'){
     const g=S.picked;
-    if(!g){c.innerHTML=`<div class="ask"><div class="k">Explore</div><div class="big" style="grid-column:1/-1">Tap any ${KIND[S.cat].one}</div></div><div id="fb">Pinch, or double-tap, to zoom in on small places.</div>`;return}
+    if(!g){c.innerHTML=`<div class="ask"><div class="k">Explore</div><div class="big" style="grid-column:1/-1">Tap any ${KIND[S.cat].one}</div></div><div id="fb">Pinch, or press and hold, to zoom in on small places.</div>`;return}
     const q=g.properties,s=S.stats[skey(g)];
     if(q.k!=='c'){c.innerHTML=`<div class="ask"><div class="k">${esc(q.t)}</div><div class="big" style="grid-column:1/-1">${esc(q.n)}</div></div>
     <div class="facts"><span>${q.k==='s'?'Borders':'Region'} <b>${esc(regTxt(q))}</b></span><span>Your record <b>${s?`${s.r} right, ${s.w} wrong`:'not asked yet'}</b></span></div>`;return}
