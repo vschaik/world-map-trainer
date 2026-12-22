@@ -504,8 +504,8 @@ function pick(f,e){
   const inside=e&&(()=>{const ll=proj.invert(d3.pointer(e,root.node()));return ll&&fam(S.t).some(g=>d3.geoContains(g,ll))})();
   if(f&&(!isQ(f)||!catOk(f))&&!near(e,S.t)&&!inside)return;
   // the benefit of the doubt: a tap that fits the place asked for counts, before small neighbours are considered
-  const ok=f===S.t||near(e,S.t)||inside;
-  if(!ok)f=tapped(f,e)||f;
+  let ok=f===S.t||near(e,S.t)||inside;
+  if(!ok){f=tapped(f,e)||f;if(f===S.t)ok=true}   // the nearby-dot rules picked the right place
   if(!ok&&!f)return;
   grade(ok,f);
 }
