@@ -620,13 +620,17 @@ $('capt').onclick=()=>{S.cap=!S.cap;try{localStorage.setItem('mapquiz.cap',S.cap
   S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();capMark(null);paint();card()}else next()};
 function globeUI(){$('globe').setAttribute('aria-pressed',S.globe)}
 globeUI();
+function addBig(){if(!G.lite||!G.big)return;
+  const polys=[];for(const f of G.lite.land.features){const g=f.geometry;if(!g)continue;for(const q of g.type==='Polygon'?[g.coordinates]:g.coordinates){const p={type:'Polygon',coordinates:q};polys.push([p,d3.geoBounds(p)])}}
+  const inLite=c=>polys.some(([p,[[x0,y0],[x1,y1]]])=>c[1]>=y0&&c[1]<=y1&&(x0<=x1?c[0]>=x0&&c[0]<=x1:c[0]>=x0||c[0]<=x1)&&d3.geoContains(p,c));
+  for(const s of G.big)if(!inLite(s.c))G.isles.push(s);G.big=null}
 async function loadLite(){if(G.lite)return;try{const t=await (await fetch('lite.json')).json();const land=topojson.feature(t,t.objects.countries);
     // a shape squashed flat by the simplification would fill the whole globe when clipped: drop it
     const flat=r=>{let a=0;for(let i=1;i<r.length;i++)a+=r[i-1][0]*r[i][1]-r[i][0]*r[i-1][1];return Math.abs(a)<1e-6};
     for(const f of land.features){const g=f.geometry;if(!g)continue;
       if(g.type==='Polygon'){if(flat(g.coordinates[0]))f.geometry=null;else g.coordinates=g.coordinates.filter(r=>!flat(r))}
       else g.coordinates=g.coordinates.filter(p=>!flat(p[0])).map(p=>p.filter(r=>!flat(r)))}
-    G.lite={land,borders:topojson.mesh(t,t.objects.countries,(a,b)=>a!==b)}}catch(e){}}
+    G.lite={land,borders:topojson.mesh(t,t.objects.countries,(a,b)=>a!==b)};addBig()}catch(e){}}
 $('globe').onclick=async()=>{S.globe=!S.globe;try{localStorage.setItem('mapquiz.globe',S.globe?'1':'0')}catch(e){}globeUI();
   if(S.globe){await loadLite();const v=GV[S.region]||GV.World;G.rot=[-v.c[0],-v.c[1],0];T=centred(v.k)}else T=d3.zoomIdentity;
   layout();if(S.mode==='explore'){labels=[];place();card()}else next()};
@@ -663,11 +667,13 @@ async function load(){
   if(S.globe){const v=GV[S.region]||GV.World;G.rot=[-v.c[0],-v.c[1],0];T=centred(v.k)}
   feats=topojson.feature(topo,topo.objects.countries).features;
   // for drawing a moving globe: each shape's main part, centre and reach; the small islands; and the tiniest places
-  G.isles=[];
+  G.isles=[];G.big=[];
   for(const f of feats){const ps=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;let gb=null,ga=-1;
     for(const q of ps){const g={type:'Polygon',coordinates:q},a=d3.geoArea(g);if(a>ga){ga=a;gb=q}
-      if(a<4e-4){const b=d3.geoBounds(g);G.isles.push({g,c:d3.geoCentroid(g),r:d3.geoDistance(b[0],b[1])/2+.001})}}
+      const b=d3.geoBounds(g),isle={g,c:d3.geoCentroid(g),r:d3.geoDistance(b[0],b[1])/2+.001};
+      if(a<4e-4)G.isles.push(isle);else if(a<.02)G.big.push(isle)}
     f.best={type:'Polygon',coordinates:gb};f.gc=d3.geoCentroid(f.best);const b=d3.geoBounds(f);f.gr=Math.min(Math.PI,Math.max(d3.geoDistance(f.gc,b[0]),d3.geoDistance(f.gc,b[1]),d3.geoDistance(f.gc,[b[0][0],b[1][1]]),d3.geoDistance(f.gc,[b[1][0],b[0][1]])))+.01}
+  addBig();
   G.tiny=feats.filter(f=>f.properties.q&&d3.geoArea(f.best)<3e-5);
   for(const f of feats){f.properties.k='c';f.properties.R=[f.properties.r]}
   seas=topojson.feature(wt,wt.objects.seas).features;lakes=topojson.feature(wt,wt.objects.lakes).features;
