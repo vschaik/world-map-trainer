@@ -3,11 +3,11 @@
   "private": true,
   "description": "Builds countries.json and water.json for the World map trainer.",
   "scripts": {
-    "data": "node download.js && node countries.js && node water.js"
+    "data": "node download.js && node countries.js && node flags.js && node water.js"
   },
   "dependencies": {
     "d3": "7.9.0",
-    "polygon-clipping": "0.15.7",
+    "flag-icons": "7.9.0",
     "polygon-clipping": "^0.15.7",
     "topojson-client": "3.1.0",
     "topojson-server": "3.0.1",

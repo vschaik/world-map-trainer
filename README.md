@@ -21,6 +21,8 @@ Turn on **Globe** (off by default) to see the world as a globe, without the stre
 
 Turn on **Capitals** (off by default) to quiz capital cities instead of countries: *Find it* names a capital and you tap its country; *Name it* highlights a country and you pick its capital from four nearby ones. Places without a capital (a few uninhabited islands) are skipped, and capital progress is kept separately from country progress.
 
+Turn on **Flags** (off by default) to quiz flags instead: *Find it* shows a flag and you tap its country; *Name it* highlights a country and you pick its flag from four. Flags and Capitals can't both be on. Flags have their own progress, like capitals.
+
 Missed places come back more often until you get them right three times in a row.
 Progress is stored in each person's own browser (localStorage) and never leaves their device.
 
@@ -55,6 +57,10 @@ Adjustments to that rule:
 The **Territories** switch in the header turns the 57 dependent territories on or off (it is off by default). With it off, 202 are asked: the UN members, Vatican City, the partially recognised states, Western Sahara and the four UK nations. Overseas parts of a country (French Guiana and the other French overseas departments, Svalbard and Jan Mayen, Bonaire, Sint Eustatius and Saba, the Canary Islands, Madeira and the Azores) then simply count as part of France, Norway, the Netherlands, Spain or Portugal.
 
 Every place that isn't a fully recognised independent state shows its status in Explore, for example "Crown Dependency", "British Overseas Territory" or "Special administrative region of China". The quiz calls these "this place" rather than "this country".
+
+### Flags
+
+The flag pictures come from the flag-icons package and are built into `flags/` by `tools/flags.js`. A place is left out of the flags quiz when it has no flag of its own: Northern Ireland (no official flag since 1972), the Canary Islands and Saba (not in flag-icons), and places that fly another country's flag unchanged, which would give two right answers (Réunion, French Guiana and France's other overseas parts, Svalbard and Jan Mayen, Heard Island, the US Minor Outlying Islands). Flags that look almost the same when small (Romania and Chad, Indonesia and Monaco, Egypt and Iraq...) are never offered side by side as choices.
 
 ### Capitals
 
@@ -132,5 +138,6 @@ To change which places are included, edit the lists near the top of those two sc
 
 - Map shapes: Natural Earth (public domain): countries via the world-atlas package (ISC); England, Scotland, Wales and Northern Ireland from the map units layer; seas and lakes from the marine areas and lakes layers.
 - Capital locations: Natural Earth populated places (public domain).
-- Country names, regions, capitals and flags: mledoze/countries (ODbL 1.0). If you redistribute `countries.json`, keep this attribution.
+- Flag pictures: flag-icons by Panayiotis Lipiridis (MIT).
+- Country names, regions, capitals and flag emoji: mledoze/countries (ODbL 1.0). If you redistribute `countries.json`, keep this attribution.
 - d3 and topojson-client (ISC). Fonts: Outfit and Inter (SIL Open Font License).

@@ -1,6 +1,6 @@
 // Network first, offline copy as fallback: when online, a launch always gets the latest files.
 // Change VERSION with every release: the page reloads itself when a new version takes over.
-const VERSION = 'map-trainer-v51';
+const VERSION = 'map-trainer-v52';
 const FILES = ['./', 'index.html', 'countries.json', 'water.json', 'lite.json', 'manifest.webmanifest',
   'lib/d3.min.js', 'lib/topojson-client.min.js',
   'fonts/outfit-latin-500-normal.woff2', 'fonts/outfit-latin-700-normal.woff2',
@@ -9,7 +9,11 @@ const FILES = ['./', 'index.html', 'countries.json', 'water.json', 'lite.json', 
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION)
-    .then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'no-cache'}))))
+    .then(async c => {
+      // the flag pictures too, listed in flags/index.json, so the flags quiz works offline
+      const flags = await fetch('flags/index.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => []);
+      return c.addAll([...FILES, 'flags/index.json', ...flags.map(f => 'flags/' + f)].map(f => new Request(f, {cache: 'no-cache'})));
+    })
     .then(() => self.skipWaiting()));
 });
 
