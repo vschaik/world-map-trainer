@@ -28,6 +28,33 @@ for (const f of marine) {
   const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   g.geometry.coordinates.push(...polys);
 }
+// Every other piece of sea (straits, sounds, the Seto Inland Sea, the smaller Indonesian seas...; not rivers or lagoons) joins the kept sea it
+// shares the longest border with, so the oceans have no holes. Pieces touching only other such pieces join on a later pass.
+{
+  const key = c => c[0].toFixed(5) + ',' + c[1].toFixed(5);
+  const vertsOf = polys => { const v = new Set(); for (const p of polys) for (const ring of p) for (const c of ring) v.add(key(c)); return v; };
+  const owner = new Map();   // vertex -> names of kept seas that have it
+  const addOwner = (n, polys) => { for (const k of vertsOf(polys)) { if (!owner.has(k)) owner.set(k, new Set()); owner.get(k).add(n); } };
+  for (const [n, g] of Object.entries(seaBy)) addOwner(n, g.geometry.coordinates);
+  let left = marine.filter(f => { const p = f.properties, n = (p.name_en || p.name || '').trim(); return p.featurecla !== 'river' && p.featurecla !== 'lagoon' && !(n && seaBy[n] && ((KEEP.has(p.featurecla) && p.scalerank <= 3) || EXTRA.includes(n))); })
+    .map(f => ({name: (f.properties.name_en || f.properties.name || '?').trim(), polys: f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates}));
+  const joined = {};
+  for (let pass = 0; pass < 10 && left.length; pass++) {
+    const next = [];
+    for (const piece of left) {
+      const votes = {};
+      for (const k of vertsOf(piece.polys)) for (const n of owner.get(k) || []) votes[n] = (votes[n] || 0) + 1;
+      const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+      if (!best) { next.push(piece); continue; }
+      seaBy[best[0]].geometry.coordinates.push(...piece.polys);
+      addOwner(best[0], piece.polys);
+      (joined[best[0]] = joined[best[0]] || []).push(piece.name);
+    }
+    if (next.length === left.length) break;
+    left = next;
+  }
+  console.log('pieces joined to a neighbour:', Object.values(joined).flat().length, '- left out (touch no sea):', left.map(p => p.name).join(', ') || 'none');
+}
 console.log('seas', Object.keys(seaBy).length, 'missing extras:', EXTRA.filter(n => !seaBy[n]).join(', '));
 
 // ---- lakes ----
