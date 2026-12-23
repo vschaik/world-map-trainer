@@ -209,7 +209,10 @@ document.querySelectorAll('#cats button').forEach(x=>x.setAttribute('aria-presse
 const capQ=f=>S.cap&&f.properties.k==='c';
 const isQ=f=>{const p=f.properties;return !!p.q&&(S.terr||!p.tr)&&(!capQ(f)||!!p.cp)};
 const skey=f=>capQ(f)?'cap:'+f.properties.n:f.properties.n;
-const fam=t=>[t,...feats.filter(f=>f.properties.pa===t.properties.n)];
+// wholes and their parts: the UK and England; the Atlantic, the Mediterranean and the Adriatic (any number of steps up)
+const PA=new Map();   // name -> the larger whole it is part of
+const anc=f=>{const out=[];let n=f.properties.pa;while(n&&out.length<6){out.push(n);n=PA.get(n)}return out};
+const fam=t=>[t,...feats.filter(f=>f.properties.pa===t.properties.n),...(t.properties.k==='s'?seas.filter(f=>anc(f).includes(t.properties.n)):[])];
 const inReg=f=>{const p=f.properties;return isQ(f)&&catOk(f)&&(S.region==='World'||p.R.includes(S.region))};
 
 function layout(){
@@ -338,7 +341,7 @@ function paint(){
 }
 function cls(f){
   const p=f.properties,n=p.n,base=p.k==='c'?'c':p.k==='s'?'sea':'lake';
-  if(p.pa&&S.t&&p.pa===S.t.properties.n&&!(S.mark&&S.mark[n])){if(S.mark&&S.mark[p.pa])return base+' on '+S.mark[p.pa];if(S.mode==='name'&&!S.done)return base+' on tgt'}
+  if(p.pa&&S.t&&anc(f).includes(S.t.properties.n)&&!(S.mark&&S.mark[n])){const up=anc(f).slice(0,anc(f).indexOf(S.t.properties.n)+1).find(a=>S.mark&&S.mark[a]);if(up)return base+' on '+S.mark[up];if(S.mode==='name'&&!S.done)return base+' on tgt'}
   // places not being asked (Antarctica, hidden territories) still dim outside the selected region, like countries
   if(!isQ(f)){const home=p.q?p.R:{Antarctica:['Antarctic'],'Siachen Glacier':['Asia']}[n]||[];
     return 'c land'+((S.cat==='c'||S.cat==='m')&&S.region!=='World'&&!home.includes(S.region)?' dim':'')}
@@ -356,16 +359,18 @@ function place(){
 function ring(f){gr.selectAll('circle').data(f&&f.a<400&&isFinite(f.c[0])?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
 
 function focus(f,ms=650){
-  if(S.globe){const b=d3.geoBounds(f.best||f);
+  const fm=f.properties.k==='s'?fam(f):[f];
+  if(S.globe){const b=fm.length>1?d3.geoBounds({type:'FeatureCollection',features:fm.map(g=>({type:'Feature',geometry:g.best||g.geometry}))}):d3.geoBounds(f.best||f);
     // a ring round a pole (the Southern Ocean): look down on the pole, far enough out to see the whole ring
     if(b[1][0]-b[0][0]>=359&&b[0][1]*b[1][1]>0){const s=Math.sign(b[0][1]),reach=90-Math.min(Math.abs(b[0][1]),Math.abs(b[1][1]));G.auto=true;turnTo([0,90*s],Math.max(1,Math.min(60,.72/Math.sin(reach*Math.PI/180))),ms);return}
-    const span=Math.max(8,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));G.auto=true;turnTo(f.gc||f.g,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
+    const span=Math.max(8,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));const mid=fm.length>1?[((b[0][0]+b[1][0]+(b[0][0]>b[1][0]?360:0))/2+540)%360-180,(b[0][1]+b[1][1])/2]:f.gc||f.g;
+    G.auto=true;turnTo(mid,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
-  const[[x0,y0],[x1,y1]]=f.bb;
+  const bbs=fm.map(g=>g.bb),x0=Math.min(...bbs.map(q=>q[0][0])),y0=Math.min(...bbs.map(q=>q[0][1])),x1=Math.max(...bbs.map(q=>q[1][0])),y1=Math.max(...bbs.map(q=>q[1][1]));
   // never frame less than about 8 degrees of map, so tiny islands keep some surroundings for context
   const m=proj.scale()*8*Math.PI/180,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.3*Math.min(w/bw,h/bh)));
-  const[cx,cy]=f.c;
+  const[cx,cy]=fm.length>1?[(x0+x1)/2,(y0+y1)/2]:f.c;
   // too big to zoom in on (the Southern Ocean, or a sea split by the map's edge): show the whole map
   svg.transition().duration(ms).call(zoom.transform,k<=1.01?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
@@ -409,7 +414,7 @@ function next(){
 }
 
 function options(t){
-  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k&&f.properties.pa!==p.n&&f.properties.n!==p.pa&&(!capQ(t)||(f.properties.cp&&f.properties.c!==p.c)));
+  const p=t.properties,sh=a=>d3.shuffle(a.slice()),same=quiz.filter(f=>f!==t&&f.properties.k===p.k&&!anc(f).includes(p.n)&&!anc(t).includes(f.properties.n)&&(!capQ(t)||(f.properties.cp&&f.properties.c!==p.c)));
   let o=sh(same.filter(f=>p.k==='c'?(p.pa?f.properties.pa===p.pa:f.properties.s===p.s):(p.t==='Ocean'?f.properties.t==='Ocean':false)));
   if(p.k!=='c'&&p.t!=='Ocean'){const g=t.g||(t.g=d3.geoCentroid(t));o=sh(same.filter(f=>f.properties.t!=='Ocean').map(f=>[f,d3.geoDistance(g,f.g||(f.g=d3.geoCentroid(f)))]).sort((x,y)=>x[1]-y[1]).slice(0,6).map(x=>x[0]))}
   if(o.length<3)o=o.concat(sh(same.filter(f=>!o.includes(f)&&f.properties.R.some(x=>p.R.includes(x)))));
@@ -689,6 +694,7 @@ async function load(){
   G.tiny=feats.filter(f=>f.properties.q&&d3.geoArea(f.best)<3e-5);
   for(const f of feats){f.properties.k='c';f.properties.R=[f.properties.r]}
   seas=topojson.feature(wt,wt.objects.seas).features;lakes=topojson.feature(wt,wt.objects.lakes).features;
+  for(const f of seas)if(f.properties.pa)PA.set(f.properties.n,f.properties.pa);
   for(const f of [...seas,...lakes]){f.properties.q=1;f.properties.R=f.properties.r}
   quiz=[...feats.filter(f=>f.properties.q),...seas,...lakes];
   for(const f of quiz){const p=f.properties,g=f.g=d3.geoCentroid(f);

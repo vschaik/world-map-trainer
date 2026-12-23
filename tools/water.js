@@ -99,6 +99,48 @@ for (const g of lakes) {
   g.properties.r = r ? [r] : regions(g, true);
 }
 
+// Which larger body of water each sea lies in (one step up; the app follows the chain, so the Adriatic is part of
+// the Mediterranean, which is part of the Atlantic). Natural Earth cuts each sea out of the one around it, so a
+// whole is drawn as its own leftover piece plus all its parts. Oceans follow the IHO's 'Limits of oceans and seas'
+// (1953), with the Southern Ocean as it is now usually drawn.
+const PART_OF = {
+  // Atlantic
+  'Sargasso Sea': 'Atlantic Ocean', 'Caribbean Sea': 'Atlantic Ocean', 'Gulf of Mexico': 'Atlantic Ocean', 'North Sea': 'Atlantic Ocean',
+  'English Channel': 'Atlantic Ocean', 'Irish Sea': 'Atlantic Ocean', 'Bay of Biscay': 'Atlantic Ocean', 'Baltic Sea': 'Atlantic Ocean',
+  'Kattegat': 'Atlantic Ocean', 'Mediterranean Sea': 'Atlantic Ocean', 'Black Sea': 'Atlantic Ocean', 'Sea of Marmara': 'Atlantic Ocean',
+  'Gulf of Guinea': 'Atlantic Ocean', 'Labrador Sea': 'Atlantic Ocean', 'Gulf of Saint Lawrence': 'Atlantic Ocean',
+  'Gulf of Maine': 'Atlantic Ocean', 'Chesapeake Bay': 'Atlantic Ocean', 'Río de la Plata': 'Atlantic Ocean',
+  'Gulf of Honduras': 'Caribbean Sea', 'Bay of Campeche': 'Gulf of Mexico', 'Bight of Benin': 'Gulf of Guinea', 'Bay of Fundy': 'Gulf of Maine',
+  'Gulf of Bothnia': 'Baltic Sea', 'Gulf of Finland': 'Baltic Sea', 'Gulf of Riga': 'Baltic Sea', 'Sea of Azov': 'Black Sea',
+  'Adriatic Sea': 'Mediterranean Sea', 'Aegean Sea': 'Mediterranean Sea', 'Ionian Sea': 'Mediterranean Sea', 'Tyrrhenian Sea': 'Mediterranean Sea',
+  'Ligurian Sea': 'Mediterranean Sea', 'Balearic Sea': 'Mediterranean Sea', 'Gulf of Sidra': 'Mediterranean Sea', 'Sea of Crete': 'Aegean Sea',
+  // Arctic
+  'Barents Sea': 'Arctic Ocean', 'Kara Sea': 'Arctic Ocean', 'Laptev Sea': 'Arctic Ocean', 'East Siberian Sea': 'Arctic Ocean',
+  'Chukchi Sea': 'Arctic Ocean', 'Beaufort Sea': 'Arctic Ocean', 'Greenland Sea': 'Arctic Ocean', 'Norwegian Sea': 'Arctic Ocean',
+  'White Sea': 'Arctic Ocean', 'Baffin Bay': 'Arctic Ocean', 'Hudson Bay': 'Arctic Ocean', 'Ungava Bay': 'Arctic Ocean',
+  'Gulf of Ob': 'Kara Sea', 'James Bay': 'Hudson Bay',
+  // Pacific
+  'Bering Sea': 'Pacific Ocean', 'Gulf of Alaska': 'Pacific Ocean', 'Sea of Okhotsk': 'Pacific Ocean', 'Sea of Japan': 'Pacific Ocean',
+  'Yellow Sea': 'Pacific Ocean', 'East China Sea': 'Pacific Ocean', 'South China Sea': 'Pacific Ocean', 'Philippine Sea': 'Pacific Ocean',
+  'Celebes Sea': 'Pacific Ocean', 'Sulu Sea': 'Pacific Ocean', 'Molucca Sea': 'Pacific Ocean', 'Banda Sea': 'Pacific Ocean',
+  'Java Sea': 'Pacific Ocean', 'Arafura Sea': 'Pacific Ocean', 'Coral Sea': 'Pacific Ocean', 'Tasman Sea': 'Pacific Ocean',
+  'Solomon Sea': 'Pacific Ocean', 'Bismarck Sea': 'Pacific Ocean', 'Gulf of California': 'Pacific Ocean', 'Gulf of Panama': 'Pacific Ocean',
+  'Bay of Plenty': 'Pacific Ocean', 'Bohai Sea': 'Yellow Sea', 'Gulf of Thailand': 'South China Sea', 'Gulf of Tonkin': 'South China Sea',
+  'Gulf of Papua': 'Coral Sea', 'Gulf of Carpentaria': 'Arafura Sea',
+  // Indian
+  'Arabian Sea': 'Indian Ocean', 'Laccadive Sea': 'Indian Ocean', 'Bay of Bengal': 'Indian Ocean', 'Andaman Sea': 'Indian Ocean',
+  'Red Sea': 'Indian Ocean', 'Gulf of Aden': 'Indian Ocean', 'Gulf of Oman': 'Indian Ocean', 'Persian Gulf': 'Indian Ocean',
+  'Mozambique Channel': 'Indian Ocean', 'Great Australian Bight': 'Indian Ocean', 'Timor Sea': 'Indian Ocean',
+  'Gulf of Aqaba': 'Red Sea', 'Gulf of Suez': 'Red Sea',
+  // Southern
+  'Weddell Sea': 'Southern Ocean', 'Ross Sea': 'Southern Ocean', 'Amundsen Sea': 'Southern Ocean', 'Bellingshausen Sea': 'Southern Ocean',
+  'Scotia Sea': 'Southern Ocean',
+};
+for (const g of seas) if (PART_OF[g.properties.n]) g.properties.pa = PART_OF[g.properties.n];
+const names = new Set(seas.map(g => g.properties.n));
+console.log('part-of names not found:', Object.entries(PART_OF).flat().filter(n => !names.has(n)).join(', ') || 'none');
+console.log('seas with no larger body:', seas.filter(g => !g.properties.pa).map(g => g.properties.n).join(', '));
+
 const topo = topology({seas: {type: 'FeatureCollection', features: seas}, lakes: {type: 'FeatureCollection', features: lakes}}, 1e6);
 const p = presimplify(topo);
 const s = quantize(simplify(p, quantile(p, 0.8)), 1e5);

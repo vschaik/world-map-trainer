@@ -64,6 +64,8 @@ Capital names come from the mledoze/countries dataset (South Africa lists all th
 
 From Natural Earth's marine areas layer: all oceans, seas, gulfs and bays at the three most prominent map ranks, plus a hand-picked set of well-known smaller ones (for example the Aegean Sea, Gulf of Finland, Chesapeake Bay, Sea of Azov) and two channels (the English Channel and the Mozambique Channel). Pieces with the same name are merged, so each ocean is one entry.
 
+Natural Earth cuts every sea out of the water around it, so on their own the Mediterranean would not include the Adriatic, nor the Atlantic the Sargasso Sea. The app treats them as wholes and parts, like the UK and England: each sea is part of the larger body around it, following the IHO's *Limits of oceans and seas* (1953), with the Southern Ocean as it is now usually drawn. So the Adriatic is part of the Mediterranean, which is part of the Atlantic; Hudson Bay and Baffin Bay are part of the Arctic Ocean; the Red Sea is part of the Indian Ocean. Asked to find a whole, a tap on any of its parts counts; asked to name it, all its parts light up. The Caspian Sea belongs to no ocean. The list is `PART_OF` in `tools/water.js`.
+
 ### Lakes (91)
 
 From Natural Earth's 1:50m lakes layer: the largest lakes by area, plus well-known smaller ones (for example Lake Geneva, Lough Neagh, Lake Balaton, Lake Tahoe, the Dead Sea). A few large reservoirs are included (for example Volta, Kariba, Nasser). Natural Earth stores bare names ("Superior", "Nyanza"), so each has a display name ("Lake Superior", "Lake Victoria"); the Aral Sea and Lake Eyre, which Natural Earth stores in parts, are one entry each.
