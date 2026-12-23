@@ -231,6 +231,11 @@ function layout(){
 }
 
 // work out every shape's on-screen geometry for the current projection (called again after the globe turns)
+// a point inside a shape: its centre if that lies inside it, otherwise the nearest point inside it on a 2-degree grid
+// (the centre of a ring round the globe, like the Southern Ocean, lies far outside it)
+function inner(g,c){if(d3.geoContains(g,c))return c;const b=d3.geoBounds(g);let best=c,bd=9;
+  for(let y=Math.ceil(b[0][1]);y<=b[1][1];y+=2)for(let x=-180;x<180;x+=2){const p=[x,y];if(!d3.geoContains(g,p))continue;const d=d3.geoDistance(p,c);if(d<bd){bd=d;best=p}}
+  return best}
 function project(){
   const R=REG[S.region],ctr=S.globe?proj.invert(proj.translate()):null;
   gsph.attr('d',S.globe?path({type:'Sphere'}):null);
@@ -238,8 +243,10 @@ function project(){
     let best=null,ba=-1;
     const polys=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.map(c=>({type:'Polygon',coordinates:c})):[f.geometry];
     for(const p of polys){const a=path.area(p);if(a>ba){ba=a;best=p}}
-    if(!f.best){let gb=null,ga=-1;for(const p of polys){const a=d3.geoArea(p);if(a>ga){ga=a;gb=p}}f.best=gb;f.gc=d3.geoCentroid(gb)}
-    f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);f.pb=polys.map(p=>path.bounds(p));
+    if(!f.best){let gb=null,ga=-1;for(const p of polys){const a=d3.geoArea(p);if(a>ga){ga=a;gb=p}}f.best=gb;f.gc=inner(gb,d3.geoCentroid(gb))}
+    f.c=path.centroid(best);f.a=path.area(f);f.bb=path.bounds(best);
+    // a shape wrapped round the pole (the Southern Ocean) has its centre off the map: use the middle of its box
+    {const[[x0,y0],[x1,y1]]=f.bb;if(!(f.c[0]>=x0-1&&f.c[0]<=x1+1&&f.c[1]>=y0-1&&f.c[1]<=y1+1))f.c=[(x0+x1)/2,(y0+y1)/2]}f.pb=polys.map(p=>path.bounds(p));
     const cp=f.properties.cp;f.cpp=!cp?null:S.globe?(d3.geoDistance(cp,ctr)<Math.PI/2-.02?proj(cp):null):(R.pole&&Math.abs(cp[1])<50?null:proj(cp));
   }
   gs.selectAll('path').data(seas).join('path').attr('d',path).on('click',(e,f)=>tap(f,e));
@@ -349,14 +356,18 @@ function place(){
 function ring(f){gr.selectAll('circle').data(f&&f.a<400&&isFinite(f.c[0])?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
 
 function focus(f,ms=650){
-  if(S.globe){const b=d3.geoBounds(f.best||f),span=Math.max(8,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));G.auto=true;turnTo(f.gc||f.g,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
+  if(S.globe){const b=d3.geoBounds(f.best||f);
+    // a ring round a pole (the Southern Ocean): look down on the pole, far enough out to see the whole ring
+    if(b[1][0]-b[0][0]>=359&&b[0][1]*b[1][1]>0){const s=Math.sign(b[0][1]),reach=90-Math.min(Math.abs(b[0][1]),Math.abs(b[1][1]));G.auto=true;turnTo([0,90*s],Math.max(1,Math.min(60,.72/Math.sin(reach*Math.PI/180))),ms);return}
+    const span=Math.max(8,Math.abs(b[1][1]-b[0][1]),Math.min(Math.abs(b[1][0]-b[0][0]),360-Math.abs(b[1][0]-b[0][0]))*Math.cos((f.gc||f.g)[1]*Math.PI/180));G.auto=true;turnTo(f.gc||f.g,Math.max(1,Math.min(60,.6/(span*Math.PI/180))),ms);return}
   const el=$('stage'),w=el.clientWidth,h=el.clientHeight;
   const[[x0,y0],[x1,y1]]=f.bb;
   // never frame less than about 8 degrees of map, so tiny islands keep some surroundings for context
   const m=proj.scale()*8*Math.PI/180,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.3*Math.min(w/bw,h/bh)));
   const[cx,cy]=f.c;
-  svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+  // too big to zoom in on (the Southern Ocean, or a sea split by the map's edge): show the whole map
+  svg.transition().duration(ms).call(zoom.transform,k<=1.01?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
 
 // after a wrong answer: frame both the right place and the one chosen, so both highlights are in view
@@ -372,7 +383,8 @@ function showBoth(t,f,ms=650){
   if(!isFinite(x0+x1+y0+y1)){focus(t,ms);return}
   const cx=(x0+x1)/2,cy=(y0+y1)/2,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.6*Math.min(w/bw,h/bh)));  // room around them for the labels
-  svg.transition().duration(ms).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+  // too big to zoom in on (the Southern Ocean, or a sea split by the map's edge): show the whole map
+  svg.transition().duration(ms).call(zoom.transform,k<=1.01?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
 
 function next(){
