@@ -378,8 +378,9 @@ function focus(f,ms=650){
   const m=proj.scale()*8*Math.PI/180,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.3*Math.min(w/bw,h/bh)));
   const[cx,cy]=fm.length>1?[(x0+x1)/2,(y0+y1)/2]:f.c;
-  // too big to zoom in on (the Southern Ocean, or a sea split by the map's edge): show the whole map
-  svg.transition().duration(ms).call(zoom.transform,k<=1.01?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+  // as wide as the whole map (the Southern Ocean, or a sea split by the map's edge): show the whole map;
+  // otherwise at least slide the view towards it (the Barents Sea at the top of the Europe view)
+  svg.transition().duration(ms).call(zoom.transform,x1-x0>.8*w?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
 
 // after a wrong answer: frame both the right place and the one chosen, so both highlights are in view
@@ -395,8 +396,9 @@ function showBoth(t,f,ms=650){
   if(!isFinite(x0+x1+y0+y1)){focus(t,ms);return}
   const cx=(x0+x1)/2,cy=(y0+y1)/2,bw=Math.max(x1-x0,m),bh=Math.max(y1-y0,m);
   const k=Math.max(1,Math.min(40,.6*Math.min(w/bw,h/bh)));  // room around them for the labels
-  // too big to zoom in on (the Southern Ocean, or a sea split by the map's edge): show the whole map
-  svg.transition().duration(ms).call(zoom.transform,k<=1.01?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
+  // as wide as the whole map (the Southern Ocean, or a sea split by the map's edge): show the whole map;
+  // otherwise at least slide the view towards it (the Barents Sea at the top of the Europe view)
+  svg.transition().duration(ms).call(zoom.transform,x1-x0>.8*w?d3.zoomIdentity:d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-cx,-cy));
 }
 
 function next(){
