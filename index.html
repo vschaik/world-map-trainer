@@ -579,7 +579,7 @@ function card(ok,f){
   } else if(S.mode==='find'&&capQ(t)){
     c.innerHTML=`<div class="ask"><div class="k">Which ${p.st&&!p.pa?'place':'country'} has this capital? Tap it on the map</div><div class="big" style="grid-column:1/3">${esc(p.c)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
   } else if(S.mode==='name'&&capQ(t)){
-    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px);grid-column:1/3">What is the capital of ${esc(p.n)}?</div><div class="acts">${btns}</div></div>
+    c.innerHTML=`<div class="ask"><div class="big" style="font-size:clamp(20px,4.5vw,32px);grid-column:1/3">What is the capital of ${S.done?esc(p.n):'this '+(p.st&&!p.pa?'place':'country')}?</div><div class="acts">${btns}</div></div>
     <div id="opts">${S.opts.map((o,i)=>{let k='';if(S.done){if(o===t)k='ok';else if(f===o)k='no'}return `<button data-i="${i}" class="${k}" ${S.done?'disabled':''}>${esc(o.properties.c)}</button>`}).join('')}</div><div id="fb">${fb}</div>`;
   } else if(S.mode==='find'){
     c.innerHTML=`<div class="ask"><div class="k">Tap this ${esc(word(p))} on the map</div>${p.fg?flagImg(p):p.f?`<span class="flag">${esc(p.f)}</span>`:''}<div class="big"${p.f||p.fg?'':' style="grid-column:1/3"'}>${esc(p.n)}</div><div class="acts">${btns}</div></div><div id="fb">${fb}</div>`;
