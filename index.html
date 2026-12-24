@@ -606,7 +606,7 @@ try{caches.keys().then(k=>{const v=k.filter(n=>n.startsWith('map-trainer-v')).ma
 $('card').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='nx'){clearTimeout(S.timer);next()}
-  else if(b.id==='skip'){const s=st(skey(S.t));s.b=Math.max(0,s.b-1);save();next()}
+  else if(b.id==='skip'){const s=st(skey(S.t));s.b=Math.max(0,s.b-1);S.streak=0;save();stats();next()}   // a skip ends the streak
   else if(b.id==='hint'&&S.hinted&&S.mode==='find'&&S.t.properties.k==='c')flash(quiz.filter(f=>f.properties.s===S.t.properties.s));   // again: flash again
   else if(b.id==='hint'&&!S.hinted){
     S.hinted=true;const sub=S.t.properties.s;
