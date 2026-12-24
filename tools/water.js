@@ -168,6 +168,20 @@ const names = new Set(seas.map(g => g.properties.n));
 console.log('part-of names not found:', Object.entries(PART_OF).flat().filter(n => !names.has(n)).join(', ') || 'none');
 console.log('seas with no larger body:', seas.filter(g => !g.properties.pa).map(g => g.properties.n).join(', '));
 
+// No inside-out or crumb-sized pieces: a ring wound the wrong way is the whole globe minus that ring, and would
+// paint every ocean when its sea is highlighted. Turn such rings round, and drop pieces too small to matter (under ~4 km²).
+for (const g of [...seas, ...lakes]) {
+  const geom = g.geometry, polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  const ok = [];
+  for (const p of polys) {
+    let q = p;
+    if (d3.geoArea({type: 'Polygon', coordinates: q}) > 2 * Math.PI) q = q.map(r => r.slice().reverse());
+    const a = d3.geoArea({type: 'Polygon', coordinates: q});
+    if (a > 1e-7 && a < 2 * Math.PI) ok.push(q);
+  }
+  if (ok.length < polys.length) console.log(`  ${g.properties.n}: ${polys.length - ok.length} crumb(s) dropped`);
+  g.geometry = ok.length === 1 ? {type: 'Polygon', coordinates: ok[0]} : {type: 'MultiPolygon', coordinates: ok};
+}
 const topo = topology({seas: {type: 'FeatureCollection', features: seas}, lakes: {type: 'FeatureCollection', features: lakes}}, 1e6);
 const p = presimplify(topo);
 const s = quantize(simplify(p, quantile(p, 0.8)), 1e5);
