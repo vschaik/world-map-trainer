@@ -650,8 +650,10 @@ $('terr').onclick=()=>{S.terr=!S.terr;try{localStorage.setItem('mapquiz.terr',S.
 function capUI(){$('capt').setAttribute('aria-pressed',S.cap);$('flgt').setAttribute('aria-pressed',S.flg)}
 capUI();
 $('capt').onclick=()=>{S.cap=!S.cap;if(S.cap)S.flg=false;try{localStorage.setItem('mapquiz.cap',S.cap?'1':'0');localStorage.setItem('mapquiz.flg',S.flg?'1':'0')}catch(e){}capUI();
+  if(S.cap&&S.cat!=='c'){setCat('c');return}   // capitals and flags are about countries
   S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();capMark(null);paint();card()}else next()};
 $('flgt').onclick=()=>{S.flg=!S.flg;if(S.flg)S.cap=false;try{localStorage.setItem('mapquiz.flg',S.flg?'1':'0');localStorage.setItem('mapquiz.cap',S.cap?'1':'0')}catch(e){}capUI();
+  if(S.flg&&S.cat!=='c'){setCat('c');return}   // capitals and flags are about countries
   S.recent=[];clearTimeout(S.timer);stats();if(S.mode==='explore'){S.picked=null;S.done=true;labels=[];place();capMark(null);paint();card()}else next()};
 function globeUI(){$('globe').setAttribute('aria-pressed',S.globe)}
 globeUI();
