@@ -28,7 +28,8 @@ for (const f of marine) {
   const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   g.geometry.coordinates.push(...polys);
 }
-// Every other piece of sea (straits, sounds, the Seto Inland Sea, the smaller Indonesian seas...; not rivers or lagoons) joins the kept sea it
+// Every other piece of sea (straits, sounds, the Seto Inland Sea, the smaller Indonesian seas...; not rivers or lagoons,
+// except the Wadden Sea, which Natural Earth calls a lagoon) joins the kept sea it
 // shares the longest border with, so the oceans have no holes. Pieces touching only other such pieces join on a later pass.
 {
   const key = c => c[0].toFixed(5) + ',' + c[1].toFixed(5);
@@ -36,7 +37,7 @@ for (const f of marine) {
   const owner = new Map();   // vertex -> names of kept seas that have it
   const addOwner = (n, polys) => { for (const k of vertsOf(polys)) { if (!owner.has(k)) owner.set(k, new Set()); owner.get(k).add(n); } };
   for (const [n, g] of Object.entries(seaBy)) addOwner(n, g.geometry.coordinates);
-  let left = marine.filter(f => { const p = f.properties, n = (p.name_en || p.name || '').trim(); return p.featurecla !== 'river' && p.featurecla !== 'lagoon' && !(n && seaBy[n] && ((KEEP.has(p.featurecla) && p.scalerank <= 3) || EXTRA.includes(n))); })
+  let left = marine.filter(f => { const p = f.properties, n = (p.name_en || p.name || '').trim(); return p.featurecla !== 'river' && (p.featurecla !== 'lagoon' || n === 'Wadden Sea') && !(n && seaBy[n] && ((KEEP.has(p.featurecla) && p.scalerank <= 3) || EXTRA.includes(n))); })
     .map(f => ({name: (f.properties.name_en || f.properties.name || '?').trim(), polys: f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates}));
   const joined = {};
   for (let pass = 0; pass < 10 && left.length; pass++) {
