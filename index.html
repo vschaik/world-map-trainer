@@ -68,7 +68,7 @@ button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight
 #map path.c.dim{fill:var(--off);stroke:#ffffff22}
 #map circle.land{display:none}
 #map .flashov{pointer-events:none}
-#map path.sel{fill:#ffd27a}
+#map path.sel,#map circle.sel{fill:#ffd27a}
 #map path.sea{fill:transparent;stroke:none;pointer-events:none;fill-opacity:.75}
 #map path.sea.on{stroke:#ffffff59;stroke-width:.8px;stroke-dasharray:3 3;pointer-events:all}
 #map path.lake{fill:var(--sea);stroke:var(--edge);stroke-width:.4px;pointer-events:none}
@@ -314,7 +314,7 @@ function drawSpin(){
     if(front(pt)&&gp.area(f.best||f)<150){const[x,y]=p(pt);ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();if(ringIt){ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke()}}};
   if(S.flash&&(performance.now()-S.flash.t0)%800<480){draw(S.flash.fs,"#f0a020",false)}
   if(S.mode==='name'&&!S.done&&S.t)draw(fam(S.t),c.acc,true);
-  else if(S.mode==='explore'&&S.picked)draw([S.picked],c.acc,false);
+  else if(S.mode==='explore'&&S.picked)draw([S.picked],'#ffd27a',false);   // the same yellow as path.sel
   if(S.mark)for(const[n,k]of Object.entries(S.mark)){const f=quiz.find(q=>q.properties.n===n);if(f)draw(k==='hit'?fam(f):[f],k==='hit'?c.ok:bad,false)}
   // and their labels
   ctx.font='600 14px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
