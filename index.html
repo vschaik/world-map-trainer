@@ -556,9 +556,12 @@ function grade(ok,f){
   S.mark={[n]:'hit'};
   const twin=ok&&f&&f!==t&&capQ(t)&&f.properties.c===t.properties.c;
   if(twin)S.mark[f.properties.n]='hit';
+  // a miss shows every place with a capital of that name
+  const twins=!ok&&S.mode==='find'&&capQ(t)?quiz.filter(g=>g!==t&&isQ(g)&&g.properties.c===t.properties.c&&!fam(t).includes(g)&&!fam(g).includes(t)):[];
+  for(const g of twins)S.mark[g.properties.n]='hit';
   if(!ok&&f)S.mark[f.properties.n]='bad';
   labels=[];
-  label(t,'ok');if(twin)label(f,'ok');if(!ok&&f)label(f,'bad');if(!ok){if(f&&f!==t&&f.properties.k===t.properties.k)showBoth(t,f);else if(S.mode==='find')focus(t)}
+  label(t,'ok');if(twin)label(f,'ok');for(const g of twins)label(g,'ok');if(!ok&&f)label(f,'bad');if(!ok){if(f&&f!==t&&f.properties.k===t.properties.k)showBoth(t,f);else if(S.mode==='find')focus(t)}
   ring(null);if(capQ(t))showCap(t);if(twin)showCap(f);paint();card(ok,f);stats();
   if(ok)S.timer=setTimeout(()=>{if(S.done)next()},S.mode==='find'?1100:1300);
 }
@@ -578,7 +581,7 @@ function card(ok,f){
   let fb='';
   if(S.done){
     if(flgQ(t))fb=ok?`<b>Correct.</b> That's the flag of ${esc(the(p))}.`:S.mode==='find'?`${f?`That's <b>${esc(the(f))}</b>. `:''}This is the flag of <b>${esc(the(p))}</b>, shown in green.`:`It's the flag of <b>${esc(the(p))}</b>${f&&f!==t?`; you picked the flag of ${esc(the(f))}`:''}.`;
-    else if(capQ(t))fb=ok?`<b>Correct.</b> ${esc(p.c)} is the capital of ${esc(the(f&&f.properties.c===p.c?f:p))}.`:S.mode==='find'?`${f?`That's <b>${esc(the(f))}</b>. `:''}${esc(p.c)} is the capital of <b>${esc(the(p))}</b>, shown in green.`:`The capital of ${esc(the(p))} is <b>${esc(p.c)}</b>.`;
+    else if(capQ(t))fb=ok?`<b>Correct.</b> ${esc(p.c)} is the capital of ${esc(the(f&&f.properties.c===p.c?f:p))}.`:S.mode==='find'?`${f?`That's <b>${esc(the(f))}</b>. `:''}${(tw=>tw.length?`<b>${esc(The(p))}</b> and <b>${tw.map(g=>esc(the(g))).join('</b> and <b>')}</b> both have a capital called ${esc(p.c)}, shown in green.`:`${esc(p.c)} is the capital of <b>${esc(the(p))}</b>, shown in green.`)(quiz.filter(g=>g!==t&&isQ(g)&&g.properties.c===p.c&&!fam(t).includes(g)&&!fam(g).includes(t)))}`:`The capital of ${esc(the(p))} is <b>${esc(p.c)}</b>.`;
     else if(ok)fb=`<b>Correct.</b> Region: ${esc(regTxt(p))}.`;
     else if(S.mode==='find')fb=f?`That's <b>${esc(the(f))}</b>. ${esc(The(p))} is shown in green.`:`${esc(The(p))} is shown in green.`;
     else fb=`It's <b>${esc(the(p))}</b>. Region: ${esc(regTxt(p))}.`;
