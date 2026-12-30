@@ -543,6 +543,7 @@ function pick(f,e){
   // the benefit of the doubt: a tap that fits the place asked for counts, before small neighbours are considered
   let ok=f===S.t||near(e,S.t)||inside;
   if(!ok){f=tapped(f,e)||f;if(f===S.t)ok=true}   // the nearby-dot rules picked the right place
+  if(!ok&&f&&capQ(S.t)&&f.properties.c===S.t.properties.c)ok=true;   // another place with a capital of that name (Oranjestad: Aruba and Sint Eustatius)
   if(!ok&&!f)return;
   grade(ok,f);
 }
@@ -553,10 +554,12 @@ function grade(ok,f){
   else{s.w++;s.b=0;S.streak=0}
   save();
   S.mark={[n]:'hit'};
+  const twin=ok&&f&&f!==t&&capQ(t)&&f.properties.c===t.properties.c;
+  if(twin)S.mark[f.properties.n]='hit';
   if(!ok&&f)S.mark[f.properties.n]='bad';
   labels=[];
-  label(t,'ok');if(!ok&&f)label(f,'bad');if(!ok){if(f&&f!==t&&f.properties.k===t.properties.k)showBoth(t,f);else if(S.mode==='find')focus(t)}
-  ring(null);if(capQ(t))showCap(t);paint();card(ok,f);stats();
+  label(t,'ok');if(twin)label(f,'ok');if(!ok&&f)label(f,'bad');if(!ok){if(f&&f!==t&&f.properties.k===t.properties.k)showBoth(t,f);else if(S.mode==='find')focus(t)}
+  ring(null);if(capQ(t))showCap(t);if(twin)showCap(f);paint();card(ok,f);stats();
   if(ok)S.timer=setTimeout(()=>{if(S.done)next()},S.mode==='find'?1100:1300);
 }
 
@@ -575,7 +578,7 @@ function card(ok,f){
   let fb='';
   if(S.done){
     if(flgQ(t))fb=ok?`<b>Correct.</b> That's the flag of ${esc(the(p))}.`:S.mode==='find'?`${f?`That's <b>${esc(the(f))}</b>. `:''}This is the flag of <b>${esc(the(p))}</b>, shown in green.`:`It's the flag of <b>${esc(the(p))}</b>${f&&f!==t?`; you picked the flag of ${esc(the(f))}`:''}.`;
-    else if(capQ(t))fb=ok?`<b>Correct.</b> ${esc(p.c)} is the capital of ${esc(the(p))}.`:S.mode==='find'?`${f?`That's <b>${esc(the(f))}</b>. `:''}${esc(p.c)} is the capital of <b>${esc(the(p))}</b>, shown in green.`:`The capital of ${esc(the(p))} is <b>${esc(p.c)}</b>.`;
+    else if(capQ(t))fb=ok?`<b>Correct.</b> ${esc(p.c)} is the capital of ${(tw=>tw.length>1?'both '+tw.map(g=>esc(the(g))).join(' and '):esc(the(p)))(quiz.filter(g=>isQ(g)&&g.properties.c===p.c))}.`:S.mode==='find'?`${f?`That's <b>${esc(the(f))}</b>. `:''}${esc(p.c)} is the capital of <b>${esc(the(p))}</b>, shown in green.`:`The capital of ${esc(the(p))} is <b>${esc(p.c)}</b>.`;
     else if(ok)fb=`<b>Correct.</b> Region: ${esc(regTxt(p))}.`;
     else if(S.mode==='find')fb=f?`That's <b>${esc(the(f))}</b>. ${esc(The(p))} is shown in green.`:`${esc(The(p))} is shown in green.`;
     else fb=`It's <b>${esc(the(p))}</b>. Region: ${esc(regTxt(p))}.`;
