@@ -35,6 +35,13 @@ const LAKE_HAND = {
   de: {'Lake Superior': 'Oberer See', 'Lake of the Woods': 'Lake of the Woods', 'Reindeer Lake': 'Reindeer Lake', 'Nettilling Lake': 'Nettilling-See', 'Lake Tahoe': 'Lake Tahoe', 'Lake Constance': 'Bodensee', 'Aral Sea': 'Aralsee', 'Lake Eyre': 'Eyresee', 'Lake Taupō': 'Lake Taupo', 'Lake Geneva': 'Genfersee'},
   nl: {'Great Slave Lake': 'Great Slave Lake', 'Great Salt Lake': 'Great Salt Lake', 'Lake of the Woods': 'Lake of the Woods', 'Reindeer Lake': 'Reindeer Lake', 'Nettilling Lake': 'Nettillingmeer', 'Lake Tahoe': 'Lake Tahoe', 'Lake Constance': 'Bodenmeer', 'Aral Sea': 'Aralmeer', 'Lake Eyre': 'Eyremeer', 'Lake Taupō': 'Taupomeer', 'Salton Sea': 'Salton Sea'},
 };
+// Wikipedia's article titles, where they differ from the names above: looked up through Wikidata (31 Dec 2026) by each
+// place's Wikidata ID (from Natural Earth) or English article, with disambiguation in brackets removed ("Lusaka (stad)").
+// Left out: titles that only add a formal word (Volksrepubliek China, Präfektur Tokio, Stadt Brüssel), a lake whose title
+// needs its bracket ("Ciad (lago)"), Taiwan (de/es titles say Republic of China), wrong IDs in Natural Earth (Niamey,
+// Bosnia), Sint Maarten in French and Spanish, whose title is the same as Saint Martin's, and Hong Kong's
+// capital in French and Spanish, whose title is the same as the Seychelles' (Victoria).
+const WIKI = read('i18n-wikipedia.json');
 const out = path.join(__dirname, '../i18n');
 fs.mkdirSync(out, {recursive: true});
 for (const [lang, wl] of Object.entries(LANGS)) {
@@ -65,6 +72,8 @@ for (const [lang, wl] of Object.entries(LANGS)) {
     const x = (LAKE_HAND[lang] || {})[s.n] || lakeName(lang, m && m['name_' + lang]);
     if (x) put(s.n, x); else missing.push(s.n);
   }
+  // last, the titles of the places' Wikipedia articles in this language where they differ (i18n-wikipedia.json)
+  for (const [en, x] of Object.entries(WIKI[lang] || {})) put(en, x);
   fs.writeFileSync(path.join(out, lang + '.json'), JSON.stringify(names));
   console.log(`${lang}: ${Object.keys(names).length} names, ${(fs.statSync(path.join(out, lang + '.json')).size / 1024).toFixed(0)} KB; no translation (shown in English): ${missing.length}`);
   if (process.argv[2]) console.log('  ' + missing.join(', '));
