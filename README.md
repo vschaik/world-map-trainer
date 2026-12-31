@@ -58,6 +58,14 @@ The **Territories** switch in the header turns the 57 dependent territories on o
 
 Every place that isn't a fully recognised independent state shows its status in Explore, for example "Crown Dependency", "British Overseas Territory" or "Special administrative region of China". The quiz calls these "this place" rather than "this country".
 
+### Languages
+
+The app speaks English, Dutch, French, German, Spanish and Italian. It starts in your device's language if it's one of these, and the menu next to the score changes it; the choice is remembered. Your progress is kept per place, not per name, so switching language loses nothing.
+
+The app's own text is in `i18n/ui.js`. Place names are built into `i18n/<language>.json` by `tools/i18n.js`: countries from the mledoze/countries translations, capitals, seas and lakes from Natural Earth's names in other languages, plus a few by hand (the parts of the UK, the Canary Islands and the other places this app names itself). Natural Earth often gives a lake's bare name ("Victoria"), so the build adds the word for lake (Lac Victoria, Victoriameer). A name with no translation (mostly small capitals such as Adamstown, which are the same in every language) is shown in English.
+
+In English the app adds "the" where a name needs it ("the Netherlands"). The other languages are worded so that a name always stands on its own ("Votre réponse : Belgique", "Hauptstadt: Italien"), which avoids articles, genders and changing word endings.
+
 ### Flags
 
 The flag pictures come from the flag-icons package and are built into `flags/` by `tools/flags.js`. A place is left out of the flags quiz when it has no flag of its own: Northern Ireland (no official flag since 1972), the Canary Islands and Saba (not in flag-icons), and places that fly another country's flag unchanged, which would give two right answers (Réunion, French Guiana and France's other overseas parts, Svalbard and Jan Mayen, Heard Island, the US Minor Outlying Islands). Flags that look almost the same when small (Romania and Chad, Indonesia and Monaco, Egypt and Iraq...) are never offered side by side as choices.

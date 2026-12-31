@@ -1,11 +1,12 @@
 // Network first, offline copy as fallback: when online, a launch always gets the latest files.
 // Change VERSION with every release: the page reloads itself when a new version takes over.
-const VERSION = 'map-trainer-v66';
+const VERSION = 'map-trainer-v67';
 const FILES = ['./', 'index.html', 'countries.json', 'water.json', 'lite.json', 'manifest.webmanifest',
   'lib/d3.min.js', 'lib/topojson-client.min.js',
   'fonts/outfit-latin-500-normal.woff2', 'fonts/outfit-latin-700-normal.woff2',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'i18n/ui.js', 'i18n/nl.json', 'i18n/fr.json', 'i18n/de.json', 'i18n/es.json', 'i18n/it.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION)

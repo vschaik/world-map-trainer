@@ -8,7 +8,8 @@ const FILES = [
   'ne_10m_geography_marine_polys.geojson', // seas, gulfs, bays, oceans
   'ne_50m_lakes.geojson',                  // lakes
   'ne_50m_admin_0_map_units.geojson',      // England, Scotland, Wales, Northern Ireland
-  'ne_10m_populated_places_simple.geojson' // capital cities
+  'ne_10m_populated_places_simple.geojson', // capital cities
+  'ne_10m_populated_places.geojson'        // the same with names in other languages (for i18n.js)
 ];
 const dir = path.join(__dirname, 'ne');
 
