@@ -277,17 +277,22 @@ function project(){
 }
 
 const centred=k=>{const el=$('stage'),w=el.clientWidth/2,h=el.clientHeight/2;return d3.zoomIdentity.translate(w,h).scale(k).translate(-w,-h)};
-const zoom=d3.zoom().scaleExtent([1,200]).on('zoom',e=>{
+const zoom=d3.zoom().clickDistance(6).scaleExtent([1,200]).on('zoom',e=>{
   if(!S.globe){T=e.transform;root.attr('transform',T);sizeMarks();place();return}
   const t=e.transform,src=e.sourceEvent;
   if(src&&hold&&hold.active&&!hold.own&&/move/.test(src.type))return;
   if(src&&lastZ&&Math.abs(t.k-lastZ.k)<1e-9&&/move/.test(src.type)){
+    // a click wobbles a few pixels: don't start turning (which hides the map's shapes) until it's clearly a drag
+    const pt=src.touches?src.touches[0]:src;
+    if(down&&!down.moved&&pt){if(Math.hypot(pt.clientX-down.x,pt.clientY-down.y)<6)return;down.moved=true}
     const s=180/Math.PI/(proj.scale()*t.k);
     G.rot=Q.to(Q.mul(Q.from([(t.x-lastZ.x)*s,-(t.y-lastZ.y)*s,0]),Q.from(G.rot)));G.auto=false;spin();
   }
   lastZ=t;T=centred(t.k);root.attr('transform',T);sizeMarks();if(G.spinning)drawSpin();else place();
 }).on('end',()=>{if(S.globe&&G.spinning&&!G.anim)settle()});
 svg.call(zoom).on('dblclick.zoom',null);
+let down=null;
+$('map').addEventListener('pointerdown',e=>{if(e.isPrimary)down={x:e.clientX,y:e.clientY,moved:false}},true);
 bg.on('click',e=>tap(null,e));
 // the theme's colours as the browser resolves them (a canvas can't read light-dark() values directly)
 function colours(){const e=document.createElement('i');e.style.display='none';document.body.append(e);const v=n=>{e.style.color=`var(${n})`;return getComputedStyle(e).color};const c={sea:v('--sea'),land:v('--land'),edge:v('--edge'),acc:v('--acc'),ok:v('--ok'),ink:v('--ink')};e.remove();return c}
@@ -345,6 +350,18 @@ function turnTo(c,k,ms=700,then){
   G.anim=d3.timer(el=>{const t=Math.min(1,el/ms),e=d3.easeCubicInOut(t);G.rot=lerp(e);svg.call(zoom.transform,centred(k0*Math.pow(k/k0,e)));spin();
     if(t>=1){G.anim.stop();G.anim=null;if(then)then();else settle()}});
 }
+// arrow keys turn the globe a quarter turn: left and right a quarter of the way round the Earth (keeping the tilt),
+// up and down a quarter turn towards a pole (stopping at the pole)
+let keyTo=null;
+addEventListener('keydown',e=>{
+  const d={ArrowLeft:[90,0],ArrowRight:[-90,0],ArrowUp:[0,-90],ArrowDown:[0,90]}[e.key];
+  if(!d||!S.globe||e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  e.preventDefault();
+  const from=keyTo||G.rot;keyTo=[from[0]+d[0],Math.max(-90,Math.min(90,from[1]+d[1])),from[2]];
+  if(G.anim)G.anim.stop();G.auto=false;const lerp=d3.interpolate(G.rot.slice(),keyTo);
+  G.anim=d3.timer(el=>{const t=Math.min(1,el/550);G.rot=lerp(d3.easeCubicInOut(t));spin();
+    if(t>=1){G.anim.stop();G.anim=null;G.rot[0]=((G.rot[0]+540)%360)-180;keyTo=null;settle()}});
+});
 const regionView=()=>{const v=GV[S.region]||GV.World;turnTo(v.c,v.k)};
 function capMark(f){gk.selectAll('path').data(f&&f.cpp?[f]:[]).join('path').attr('class','star').attr('d',d3.symbol(d3.symbolStar,90)());sizeMarks()}
 function showCap(f){if(!f||!f.cpp)return;capMark(f);label(f,'cap',f.properties.c,f.cpp)}
