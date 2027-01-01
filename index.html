@@ -353,10 +353,10 @@ function drawSpin(){
   // and their labels
   ctx.font='600 14px Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   for(const l of labels){const pt=l.cap?l.f.properties.cp:(l.f.gc||l.f.g);if(!front(pt))continue;
-    const[x,y]=p(pt),tw=ctx.measureText(l.t).width+18,bh=26,by=l.cap?y+6:y-bh-6;
+    const t=labTxt(l),[x,y]=p(pt),tw=ctx.measureText(t).width+18,bh=26,by=l.cap?y+6:y-bh-6;
     ctx.fillStyle=l.c==='ok'?c.ok:l.c==='bad'?bad:l.c==='cap'?'#fff':'rgba(7,25,42,.93)';
     ctx.beginPath();ctx.roundRect(x-tw/2,by,tw,bh,8);ctx.fill();
-    ctx.fillStyle=l.c==='ok'?'#06261a':l.c==='bad'?'#3a0d04':l.c==='cap'?'#14202b':c.ink;ctx.fillText(l.t,x,by+bh/2+1)}
+    ctx.fillStyle=l.c==='ok'?'#06261a':l.c==='bad'?'#3a0d04':l.c==='cap'?'#14202b':c.ink;ctx.fillText(t,x,by+bh/2+1)}
 }
 function spin(){
   proj.rotate(G.rot);
@@ -417,9 +417,10 @@ function cls(f){
   return inReg(f)?base+' on':base+' off';
 }
 
+const labTxt=l=>l.t||(l.cap?cn(l.f):nm(l.f));
 function label(f,c,text,pt){labels.push({f,cap:!!pt,t:text,c});place()}
 function place(){
-  $('labels').innerHTML=labels.map(l=>{const pt=l.cap?l.f.cpp:l.f.c;if(!pt||!isFinite(pt[0]))return '';const[x,y]=T.apply(pt);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(l.t||(l.cap?cn(l.f):nm(l.f)))}</div>`}).join('');
+  $('labels').innerHTML=labels.map(l=>{const pt=l.cap?l.f.cpp:l.f.c;if(!pt||!isFinite(pt[0]))return '';const[x,y]=T.apply(pt);return `<div class="lab ${l.c||''}" style="left:${x}px;top:${y}px">${esc(labTxt(l))}</div>`}).join('');
 }
 function ring(f){gr.selectAll('circle').data(f&&f.a<400&&isFinite(f.c[0])?[f]:[]).join('circle').attr('class','ring').attr('cx',d=>d.c[0]).attr('cy',d=>d.c[1]);sizeMarks()}
 
