@@ -182,7 +182,8 @@ const S={mode:'find',cat:'c',region:'World',terr:false,cap:false,globe:false,t:n
 try{const d=JSON.parse(localStorage.getItem('mapquiz.v1')||'{}');S.stats=d.stats||{};S.best=d.best||0;S.streak=d.streak||0;S.terr=localStorage.getItem('mapquiz.terr')==='1';S.cap=localStorage.getItem('mapquiz.cap')==='1';S.flg=!S.cap&&localStorage.getItem('mapquiz.flg')==='1';S.globe=localStorage.getItem('mapquiz.globe')==='1';
   const u=JSON.parse(localStorage.getItem('mapquiz.view')||'{}');if(['find','name','explore'].includes(u.mode))S.mode=u.mode;if(['c','s','l','m'].includes(u.cat))S.cat=u.cat;if(typeof u.region==='string')S.region=u.region}catch(e){}
 const saveView=()=>{try{localStorage.setItem('mapquiz.view',JSON.stringify({mode:S.mode,cat:S.cat,region:S.region}))}catch(e){}};
-const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best,streak:S.streak}))   // the streak too, so a reload or an update keeps it}catch(e){}};
+// the streak is saved too, so a reload or an update keeps it
+const save=()=>{try{localStorage.setItem('mapquiz.v1',JSON.stringify({stats:S.stats,best:S.best,streak:S.streak}))}catch(e){}};
 try{navigator.storage?.persist?.()}catch(e){}
 const st=n=>S.stats[n]||(S.stats[n]={b:0,r:0,w:0});
 // language: the app's text from i18n/ui.js, place names from i18n/<lang>.json (English is built in)
