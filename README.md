@@ -62,7 +62,18 @@ Every place that isn't a fully recognised independent state shows its status in 
 
 The app speaks English, Dutch, French, German, Spanish and Italian. It starts in your device's language if it's one of these, and the menu next to the score changes it; the choice is remembered. Your progress is kept per place, not per name, so switching language loses nothing.
 
-The app's own text is in `i18n/ui.js`. Place names are built into `i18n/<language>.json` by `tools/i18n.js`: countries from the mledoze/countries translations, capitals, seas and lakes from Natural Earth's names in other languages, plus a few by hand (the parts of the UK, the Canary Islands and the other places this app names itself). Natural Earth often gives a lake's bare name ("Victoria"), so the build adds the word for lake (Lac Victoria, Victoriameer). A name with no translation (mostly small capitals such as Adamstown, which are the same in every language) is shown in English.
+The app's own text is in `i18n/ui.js`. ("i18n" is the usual shorthand for internationalisation: an i, 18 letters, and an n.)
+
+Place names in each language are the titles of the places' Wikipedia articles in that language: Amerikaanse Kleinere Afgelegen Eilanden, République du Congo, See Genezareth, Mar Mediterráneo, Lago di Tiberiade. They were looked up through Wikidata, using each place's Wikidata ID from Natural Earth (or its English Wikipedia article), with disambiguation in brackets left off ("Lusaka (stad)" becomes Lusaka). A few titles are not used, and the name below is kept instead:
+
+- titles that only add a formal word: Volksrepubliek China, Präfektur Tokio, Stadt Brüssel, Republik Zypern;
+- Taiwan, whose German and Spanish titles are "Republic of China";
+- titles that would give two places the same name: Sint Maarten and Saint Martin in French and Spanish, the capitals of Hong Kong and the Seychelles (both Victoria) in French and Spanish, and Italian lakes whose title needs its bracket ("Ciad (lago)" would read as Chad);
+- two places Natural Earth links to the wrong article (Niamey and Bosnia and Herzegovina).
+
+Where a place has no Wikipedia title that is used, its name comes from the mledoze/countries translations (countries), Natural Earth's names in other languages (capitals, seas and lakes) or a short list written by hand (the parts of the UK, the Canary Islands and the other places this app names itself). Natural Earth often gives a lake's bare name ("Victoria"), so the build adds the word for lake (Lac Victoria, Victoriameer). A name with no translation at all (mostly small capitals such as Adamstown, which are the same in every language) is shown in English.
+
+**Correcting a name.** The Wikipedia titles are in `tools/i18n-wikipedia.json`, one list per language, each entry the English name followed by the name to show: for example `"Isle of Man": "Man"` in the Dutch list. Change an entry, or add one for a place that isn't listed, then run `npm run data` in `tools/` (or just `node i18n.js` there) to rebuild `i18n/<language>.json`. An entry in this file always wins over the other sources.
 
 In English the app adds "the" where a name needs it ("the Netherlands"). The other languages are worded so that a name always stands on its own ("Votre réponse : Belgique", "Hauptstadt: Italien"), which avoids articles, genders and changing word endings.
 
