@@ -68,12 +68,12 @@ Place names in each language are the titles of the places' Wikipedia articles in
 
 - titles that only add a formal word: Volksrepubliek China, Präfektur Tokio, Stadt Brüssel, Republik Zypern;
 - Taiwan, whose German and Spanish titles are "Republic of China";
-- titles that would give two places the same name: Sint Maarten and Saint Martin in French and Spanish, the capitals of Hong Kong and the Seychelles (both Victoria) in French and Spanish, and Italian lakes whose title needs its bracket ("Ciad (lago)" would read as Chad);
+- titles that would give two places the same or nearly the same name: Sint Maarten and Saint Martin in French and Spanish (and in Dutch, where the titles differ only by a hyphen, so Saint Martin keeps its French name, Saint-Martin), the capitals of Hong Kong and the Seychelles (both Victoria) in French and Spanish, and Italian lakes whose title needs its bracket ("Ciad (lago)" would read as Chad);
 - two places Natural Earth links to the wrong article (Niamey and Bosnia and Herzegovina).
 
 Where a place has no Wikipedia title that is used, its name comes from the mledoze/countries translations (countries), Natural Earth's names in other languages (capitals, seas and lakes) or a short list written by hand (the parts of the UK, the Canary Islands and the other places this app names itself). Natural Earth often gives a lake's bare name ("Victoria"), so the build adds the word for lake (Lac Victoria, Victoriameer). A name with no translation at all (mostly small capitals such as Adamstown, which are the same in every language) is shown in English.
 
-**Correcting a name.** The Wikipedia titles are in `tools/i18n-wikipedia.json`, one list per language, each entry the English name followed by the name to show: for example `"Isle of Man": "Man"` in the Dutch list. Change an entry, or add one for a place that isn't listed, then run `npm run data` in `tools/` (or just `node i18n.js` there) to rebuild `i18n/<language>.json`. An entry in this file always wins over the other sources.
+**Correcting a name.** The Wikipedia titles are in `tools/i18n-wikipedia.json`, one list per language, each entry the English name followed by the name to show: for example `"Isle of Man": "Man"` in the Dutch list. Change an entry, or add one for a place that isn't listed, then run `npm run data` in `tools/` (or just `node i18n.js` there) to rebuild `i18n/<language>.json`. An entry in this file always wins over the other sources. The build warns if two places end up looking alike in a language.
 
 In English the app adds "the" where a name needs it ("the Netherlands"). The other languages are worded so that a name always stands on its own ("Votre réponse : Belgique", "Hauptstadt: Italien"), which avoids articles, genders and changing word endings.
 

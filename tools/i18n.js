@@ -40,7 +40,8 @@ const LAKE_HAND = {
 // Left out: titles that only add a formal word (Volksrepubliek China, Präfektur Tokio, Stadt Brüssel), a lake whose title
 // needs its bracket ("Ciad (lago)"), Taiwan (de/es titles say Republic of China), wrong IDs in Natural Earth (Niamey,
 // Bosnia), Sint Maarten in French and Spanish, whose title is the same as Saint Martin's, and Hong Kong's
-// capital in French and Spanish, whose title is the same as the Seychelles' (Victoria).
+// capital in French and Spanish, whose title is the same as the Seychelles' (Victoria). In Dutch, Saint Martin is
+// Saint-Martin: its title, Sint-Maarten, differs from Sint Maarten's only by a hyphen. The build warns of any such pair.
 const WIKI = read('i18n-wikipedia.json');
 const out = path.join(__dirname, '../i18n');
 fs.mkdirSync(out, {recursive: true});
@@ -75,6 +76,9 @@ for (const [lang, wl] of Object.entries(LANGS)) {
   // last, the titles of the places' Wikipedia articles in this language where they differ (i18n-wikipedia.json)
   for (const [en, x] of Object.entries(WIKI[lang] || {})) put(en, x);
   fs.writeFileSync(path.join(out, lang + '.json'), JSON.stringify(names));
+  // no two places may look alike in a language (Sint Maarten and Sint-Maarten): compare without accents, spaces or hyphens
+  const seen = {}, key = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  for (const p of [...countries.filter(p => p.q), ...seas, ...lakes]) { const x = names[p.n] || p.n, k = key(x); if (seen[k] && seen[k] !== p.n) console.log(`  WARNING ${lang}: "${x}" (${p.n}) looks the same as ${seen[k]}`); else seen[k] = p.n; }
   console.log(`${lang}: ${Object.keys(names).length} names, ${(fs.statSync(path.join(out, lang + '.json')).size / 1024).toFixed(0)} KB; no translation (shown in English): ${missing.length}`);
   if (process.argv[2]) console.log('  ' + missing.join(', '));
 }
