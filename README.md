@@ -62,7 +62,7 @@ Every place that isn't a fully recognised independent state shows its status in 
 
 The app speaks English, Dutch, French, German, Spanish and Italian. It starts in your device's language if it's one of these, and the menu next to the score changes it; the choice is remembered. Your progress is kept per place, not per name, so switching language loses nothing.
 
-The app's own text is in `i18n/ui.js`. ("i18n" is the usual shorthand for internationalisation: an i, 18 letters, and an n.)
+The app's own text is in `i18n/ui.js`.
 
 Place names in each language are the titles of the places' Wikipedia articles in that language: Amerikaanse Kleinere Afgelegen Eilanden, République du Congo, See Genezareth, Mar Mediterráneo, Lago di Tiberiade. They were looked up through Wikidata, using each place's Wikidata ID from Natural Earth (or its English Wikipedia article), with disambiguation in brackets left off ("Lusaka (stad)" becomes Lusaka). A few titles are not used, and the name below is kept instead:
 
